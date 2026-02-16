@@ -12,17 +12,17 @@ This checklist is the execution plan for `docs/PLAN.md` Phase 0.
   - `refactor:` non-behavioral cleanup
 
 ## 0. Prerequisites
-- [ ] Configure local git identity for `c3` repo (`user.name`, `user.email`).
-- [ ] Create initial baseline commit for current docs.
+- [x] Configure local git identity for `c3` repo (`user.name`, `user.email`).
+- [x] Create initial baseline commit for current docs.
 
 Commit checkpoint:
 - `chore: initialize c3 docs foundation`
 
 ## 1. Freeze Foundation Docs
-- [ ] Final pass on `PREMISE.md` and `PLAN.md`.
-- [ ] Confirm Twelve Data as provider and polling policy.
-- [ ] Confirm URL + localStorage state rules.
-- [ ] Confirm phase-0 schema includes `account_id` and `position_amount`.
+- [x] Final pass on `PREMISE.md` and `PLAN.md`.
+- [x] Confirm Twelve Data as provider and polling policy.
+- [x] Confirm URL + localStorage state rules.
+- [x] Confirm phase-0 schema includes `account_id` and `position_amount`.
 
 Commit checkpoint:
 - `chore: finalize phase 0 premise and plan`
@@ -117,4 +117,3 @@ Commit checkpoint:
 3. `chore: bootstrap web app with core tooling`
 
 Yes: committing between docs finalization and Vite bootstrap is the right move.
-
