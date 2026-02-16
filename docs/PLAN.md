@@ -27,6 +27,8 @@ Everything not required for this foundation is deferred to `docs/PLAN_LATER.md`.
 ## Git Workflow (Phase 0)
 - Local git repository is required and initialized in `c3`.
 - Commit every meaningful step to create rollback checkpoints.
+- Never commit directly to `main`; work from feature branches.
+- Merge to `main` locally only after checklist completion for the scoped task.
 - Commit message style:
   - `chore:` docs/config/bootstrap
   - `feat:` behavior changes
