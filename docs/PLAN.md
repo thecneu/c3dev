@@ -24,6 +24,7 @@ Everything not required for this foundation is deferred to `docs/PLAN_LATER.md`.
 - `account_id` is required in the holdings schema.
 - No tooling fallback policy; we use the selected toolchain directly.
 - JS package manager/workspace runtime: Bun.
+- Phase 0 repo shape: single web app in `c3` (not monorepo yet).
 
 ## Git Workflow (Phase 0)
 - Local git repository is required and initialized in `c3`.
@@ -37,7 +38,7 @@ Everything not required for this foundation is deferred to `docs/PLAN_LATER.md`.
 - Keep commits small and scoped to one task whenever possible.
 
 ## Stack and Tooling (Phase 0)
-- Monorepo in `c3` with Bun workspaces
+- Single web app in `c3` with Bun
 - Frontend: React + Vite 8 + TypeScript (`tsgo`) + Tailwind + `shadcn/ui`
 - Routing/data: TanStack Router + TanStack Query
 - Lint/format: `oxc.rs` tools (`oxlint`, type-aware `oxlint`, Oxc formatter)
@@ -145,11 +146,22 @@ Reference docs:
 - `docs/agents/backend-agent.md`
 - `docs/agents/reviewer-agent.md`
 - `docs/agents/devils-advocate-agent.md`
+- `docs/agents/docs-agent.md`
 
 Default activation state in phase 0:
 - Active: Human + Implementer
 - Optional early activation: Testing Agent (advisory mode)
+- Optional after first page render: Docs Agent (tutorial/decision log mode)
 - Deferred: Planner/Frontend/Backend/Reviewer/Devil's Advocate specialists
+
+## Learning Guide (Phase 0)
+- Tutorial and rationale log lives in `docs/GUIDE.md`.
+- Start the guide immediately after the first page is rendered.
+- Every completed TODO section adds:
+  - what was built
+  - why this approach was chosen
+  - what more advanced teams might do differently
+  - tradeoffs and next decision triggers
 
 ## Phase 0 Exit Criteria
 1. Import all 6 portfolios with valid `account_id`.

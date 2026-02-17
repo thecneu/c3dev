@@ -28,15 +28,24 @@ Commit checkpoint:
 - `chore: finalize phase 0 premise and plan`
 
 ## 2. Bootstrap Frontend App
-- [ ] Initialize Bun workspace structure and lockfile.
-- [ ] Scaffold React + Vite 8 + TypeScript project in `apps/web`.
+- [ ] Initialize Bun project and lockfile in `c3` (single web app layout).
+- [ ] Scaffold React + Vite 8 + TypeScript project in `c3` root.
 - [ ] Add Tailwind + `shadcn/ui` baseline.
 - [ ] Add TanStack Router + TanStack Query.
 - [ ] Add `oxc.rs` lint/format setup.
 - [ ] Add Vitest + RTL setup.
+- [ ] Render first page shell.
 
 Commit checkpoint:
 - `chore: bootstrap web app with core tooling`
+
+## 2.1 Start Guide and Docs Agent
+- [ ] Start `docs/GUIDE.md` entry log after first page render.
+- [ ] Activate Docs Agent in advisory mode for tutorial updates.
+- [ ] Add first guide entry with "what/why/advanced alternative/tradeoffs".
+
+Commit checkpoint:
+- `docs: start guide and docs-agent tutorial logging`
 
 ## 3. Define Domain and Data Contracts
 - [ ] Create shared types for holdings, filters, and performance windows.

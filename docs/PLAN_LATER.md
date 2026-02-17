@@ -11,6 +11,7 @@ This file holds deferred roadmap items. Work here starts only after `docs/PLAN.m
 - Add Playwright E2E test suite for critical flows
 
 ## Phase 2 (Backend + Persistence)
+- Optional repo evolution: migrate to monorepo layout (`apps/web`, `apps/api`) if backend complexity justifies it.
 - FastAPI + Strawberry GraphQL API
 - SQLite persistence for holdings, tags, mappings, and watchlist
 - Sync jobs for price/provider data
