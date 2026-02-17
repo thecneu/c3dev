@@ -23,6 +23,7 @@ Everything not required for this foundation is deferred to `docs/PLAN_LATER.md`.
 - Currency is always USD (no multi-currency support in phase 0).
 - `account_id` is required in the holdings schema.
 - No tooling fallback policy; we use the selected toolchain directly.
+- JS package manager/workspace runtime: Bun.
 
 ## Git Workflow (Phase 0)
 - Local git repository is required and initialized in `c3`.
@@ -36,7 +37,7 @@ Everything not required for this foundation is deferred to `docs/PLAN_LATER.md`.
 - Keep commits small and scoped to one task whenever possible.
 
 ## Stack and Tooling (Phase 0)
-- Monorepo in `c3` with `pnpm` workspaces
+- Monorepo in `c3` with Bun workspaces
 - Frontend: React + Vite 8 + TypeScript (`tsgo`) + Tailwind + `shadcn/ui`
 - Routing/data: TanStack Router + TanStack Query
 - Lint/format: `oxc.rs` tools (`oxlint`, type-aware `oxlint`, Oxc formatter)

@@ -28,6 +28,7 @@ Commit checkpoint:
 - `chore: finalize phase 0 premise and plan`
 
 ## 2. Bootstrap Frontend App
+- [ ] Initialize Bun workspace structure and lockfile.
 - [ ] Scaffold React + Vite 8 + TypeScript project in `apps/web`.
 - [ ] Add Tailwind + `shadcn/ui` baseline.
 - [ ] Add TanStack Router + TanStack Query.
