@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "singleQuote": true,
+  "trailingComma": "all",
+  "experimentalSortImports": {
+    "internalPattern": ["@/", "~/"],
+    "newlinesBetween": true
+  },
+  "experimentalTailwindcss": {
+    "functions": ["cn", "clsx", "cva"]
+  },
+  "experimentalSortPackageJson": false,
+  "ignorePatterns": ["**/tests/**", "**/dist/**", "**/generated/**"]
+}
