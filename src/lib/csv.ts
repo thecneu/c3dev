@@ -27,7 +27,8 @@ export function importHoldingsCsv({
   const columnIndex = buildColumnIndex(parsed.header)
   validateRequiredColumns(columnIndex)
 
-  const rows: ImportedHoldingRow[] = []
+  const rowsByTicker = new Map<string, ImportedHoldingRow>()
+  const firstRowByTicker = new Map<string, number>()
   const rowWarnings: string[] = []
 
   for (const [index, row] of parsed.rows.entries()) {
@@ -59,7 +60,7 @@ export function importHoldingsCsv({
       continue
     }
 
-    rows.push({
+    const parsedRow: ImportedHoldingRow = {
       owner,
       ticker,
       taxShares,
@@ -69,10 +70,21 @@ export function importHoldingsCsv({
       tradCash,
       rothCash,
       sourceFileName: fileName,
-    })
+    }
+
+    const existingRowNumber = firstRowByTicker.get(ticker)
+    if (existingRowNumber !== undefined) {
+      rowWarnings.push(
+        `Row ${rowNumber}: duplicate ticker "${ticker}" found (previous row ${existingRowNumber}). Using latest row to avoid double-counting.`,
+      )
+    } else {
+      firstRowByTicker.set(ticker, rowNumber)
+    }
+
+    rowsByTicker.set(ticker, parsedRow)
   }
 
-  return { rows, rowWarnings }
+  return { rows: [...rowsByTicker.values()], rowWarnings }
 }
 
 function parseCsv(csvText: string): ParsedCsvTable {

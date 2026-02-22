@@ -24,3 +24,10 @@ coverage
 *.njsproj
 *.sln
 *.sw?
+
+# Python backend
+backend/.venv
+backend/.env
+backend/c3.sqlite3
+backend/**/__pycache__
+backend/**/*.pyc

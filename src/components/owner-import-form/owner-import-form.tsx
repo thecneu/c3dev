@@ -3,17 +3,34 @@ import { type ChangeEventHandler, type FormEventHandler, useCallback, useState }
 import { OWNERS, type OwnerId } from '@/lib/model'
 
 interface OwnerImportFormProps {
-  onImport: (owner: OwnerId, file: File) => Promise<void>
+  hasPreview: boolean
+  isConfirming: boolean
+  isPreviewing: boolean
+  onCancelPreview: () => void
+  onConfirmImport: () => Promise<void>
+  onPreview: (owner: OwnerId, file: File) => Promise<void>
+  previewOwner: OwnerId | null
 }
 
-export function OwnerImportForm({ onImport }: OwnerImportFormProps) {
+export function OwnerImportForm({
+  hasPreview,
+  isConfirming,
+  isPreviewing,
+  onCancelPreview,
+  onConfirmImport,
+  onPreview,
+  previewOwner,
+}: OwnerImportFormProps) {
   const [owner, setOwner] = useState<OwnerId>('me')
-  const [isImporting, setIsImporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const handleSubmit: FormEventHandler<HTMLFormElement> = useCallback(
     async (event) => {
       event.preventDefault()
+      if (hasPreview) {
+        return
+      }
+
       const formData = new FormData(event.currentTarget)
       const fileInput = formData.get('csv_file')
 
@@ -23,35 +40,50 @@ export function OwnerImportForm({ onImport }: OwnerImportFormProps) {
       }
 
       setError(null)
-      setIsImporting(true)
 
       try {
-        await onImport(owner, fileInput)
-        event.currentTarget.reset()
-      } catch (importError) {
+        await onPreview(owner, fileInput)
+      } catch (previewError) {
         const message =
-          importError instanceof Error ? importError.message : 'Import failed. Try another CSV.'
+          previewError instanceof Error ? previewError.message : 'Preview failed. Try another CSV.'
         setError(message)
-      } finally {
-        setIsImporting(false)
       }
     },
-    [onImport, owner],
+    [hasPreview, onPreview, owner],
   )
 
   const handleOwnerChange: ChangeEventHandler<HTMLSelectElement> = useCallback((event) => {
     setOwner(event.target.value as OwnerId)
   }, [])
 
+  const handleConfirm = useCallback(async () => {
+    setError(null)
+    try {
+      await onConfirmImport()
+    } catch (confirmError) {
+      const message =
+        confirmError instanceof Error ? confirmError.message : 'Import failed. Try confirming again.'
+      setError(message)
+    }
+  }, [onConfirmImport])
+
+  const isDisabled = hasPreview || isPreviewing || isConfirming
+
   return (
     <form onSubmit={handleSubmit} className='mt-4 grid gap-3 rounded-md border border-border p-3 sm:max-w-xl'>
       <p className='text-sm font-semibold'>Import CSV</p>
+      {hasPreview ? (
+        <p className='text-sm text-muted-foreground'>
+          Preview ready for {previewOwner === 'wife' ? 'Wife' : 'Me'}. Confirm to replace holdings.
+        </p>
+      ) : null}
       <label className='grid gap-1 text-sm'>
         Owner
         <select
           name='owner'
           value={owner}
           onChange={handleOwnerChange}
+          disabled={isDisabled}
           className='rounded border border-input bg-background px-2 py-1.5'
         >
           {OWNERS.map((ownerOption) => (
@@ -68,17 +100,39 @@ export function OwnerImportForm({ onImport }: OwnerImportFormProps) {
           name='csv_file'
           type='file'
           accept='.csv,text/csv'
+          disabled={isDisabled}
           className='rounded border border-input bg-background px-2 py-1.5'
         />
       </label>
 
-      <button
-        disabled={isImporting}
-        type='submit'
-        className='w-fit rounded border border-input bg-secondary px-3 py-1.5 text-sm'
-      >
-        {isImporting ? 'Importing...' : 'Import CSV'}
-      </button>
+      {hasPreview ? (
+        <div className='flex gap-2'>
+          <button
+            disabled={isConfirming}
+            type='button'
+            onClick={handleConfirm}
+            className='w-fit rounded border border-input bg-secondary px-3 py-1.5 text-sm'
+          >
+            {isConfirming ? 'Importing...' : 'Confirm Import'}
+          </button>
+          <button
+            disabled={isConfirming}
+            type='button'
+            onClick={onCancelPreview}
+            className='w-fit rounded border border-input bg-background px-3 py-1.5 text-sm'
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button
+          disabled={isPreviewing}
+          type='submit'
+          className='w-fit rounded border border-input bg-secondary px-3 py-1.5 text-sm'
+        >
+          {isPreviewing ? 'Previewing...' : 'Preview CSV'}
+        </button>
+      )}
 
       {error ? <p className='text-sm text-destructive'>{error}</p> : null}
     </form>

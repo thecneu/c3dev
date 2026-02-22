@@ -1,0 +1,48 @@
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS owners (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS portfolios (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_id INTEGER NOT NULL REFERENCES owners(id),
+    name TEXT NOT NULL,
+    type TEXT NOT NULL CHECK(type IN ('taxable', 'roth', 'traditional', 'other')),
+    UNIQUE(owner_id, type)
+);
+
+CREATE TABLE IF NOT EXISTS categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    level TEXT NOT NULL CHECK(level IN ('bucket', 'theme')),
+    parent_id INTEGER REFERENCES categories(id)
+);
+
+CREATE TABLE IF NOT EXISTS tickers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    symbol TEXT NOT NULL UNIQUE,
+    name TEXT,
+    type TEXT NOT NULL CHECK(type IN ('stock', 'etf', 'crypto', 'cash')),
+    bucket_id INTEGER REFERENCES categories(id),
+    theme_id INTEGER REFERENCES categories(id)
+);
+
+CREATE TABLE IF NOT EXISTS allocation_nodes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+    category_id INTEGER NOT NULL REFERENCES categories(id),
+    parent_id INTEGER REFERENCES allocation_nodes(id),
+    target_pct_of_parent REAL NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS holdings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+    ticker_id INTEGER NOT NULL REFERENCES tickers(id),
+    shares REAL NOT NULL DEFAULT 0,
+    reported_value REAL,
+    target_pct_of_node REAL,
+    UNIQUE(portfolio_id, ticker_id)
+);

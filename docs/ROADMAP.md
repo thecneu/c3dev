@@ -12,19 +12,36 @@ Get useful daily visibility with import + live pricing + sort/filter views.
 - [ ] Add CSV import path for wide-format sheet export (`ticker`, `t#`, `i#`, `r#`).
 - [ ] Normalize wide rows into account-level holdings for filtering/aggregation.
 - [ ] Build local persistence layer (`localStorage`) for imported data and UI preferences.
-- [ ] Integrate Twelve Data client adapter for quotes and percent-change windows.
+- [ ] Integrate Finnhub adapter for quotes and percent-change windows.
 - [ ] Add manual ticker metadata flow (`stock` vs `etf`, sector, ETF subtype tags).
 - [ ] Build holdings table with sorting, column toggles, owner multi-select, and account multi-select filter.
 - [ ] Render allocation columns: `% of portfolio`, `% of owner`, `% of sector`, ETF subtype split.
 - [ ] Add empty/loading/error states and basic tests for calculators/selectors.
+- [x] Select and implement a single Phase-0 visual baseline layout for the holdings workspace.
 
 ### Exit Criteria
 - Daily workflow works without backend.
 - User can import CSV data, filter by owner/account, and see allocation + price movement context in one table.
 
-## Phase 1 - Saved Views + UX Depth (Frontend Only)
+## Phase 1 - Backend Persistence Pivot (FastAPI + SQLite)
 ### Milestones
-- [ ] Save named filter presets to `localStorage`.
+- [x] Stand up FastAPI backend and SQLite schema for owners/portfolios/categories/tickers/allocation nodes/holdings.
+- [x] Replace `localStorage` import persistence with backend API + SQLite writes.
+- [x] Add basic Finnhub provider integration with lightweight cache and stale fallback behavior.
+- [x] Add frontend API adapters and TanStack Query hooks for import state + prices.
+- [x] Add two-step CSV import flow with pre-insert preview and explicit confirm.
+- [x] Standardize backend tooling to Python 3.12 + uv + pyproject + Ruff workflow.
+- [x] Harden backend import/quote reliability with strict input validation and safer provider error handling.
+- [x] Codify backend PR-review checklist in `AGENTS.md` for async/transaction/validation/security consistency.
+- [ ] Preserve phase-safe behavior by keeping allocation math deterministic and testable.
+
+### Exit Criteria
+- Import workflow persists in SQLite and survives browser refresh without `localStorage`.
+- Basic live prices are visible in the app using the approved provider path.
+
+## Phase 2 - Saved Views + UX Depth
+### Milestones
+- [ ] Save named filter presets to backend persistence.
 - [ ] Add richer table controls (multi-sort, sticky headers, column presets).
 - [ ] Add visual cues (badges/heat colors) for allocation drift and recent momentum.
 - [ ] Improve responsive/mobile layout.
@@ -32,38 +49,39 @@ Get useful daily visibility with import + live pricing + sort/filter views.
 ### Exit Criteria
 - Fast switching between investment views with minimal clicks.
 
-## Phase 2 - DCA Rules Engine v1 (Frontend Only)
+## Phase 3 - DCA Rules Engine v1 + Visual System Integration
 ### Milestones
 - [ ] Define rule inputs (allocation gap, momentum windows, optional manual conviction weights).
 - [ ] Build deterministic scoring model for "buy candidates today".
 - [ ] Add explainability UI ("why this ticker ranked here").
 - [ ] Add guardrails to prevent over-concentration.
+- [ ] Integrate selected visual baseline as primary app UI.
 
 ### Exit Criteria
 - App gives transparent, reproducible rank/order suggestions for DCA.
 
-## Phase 3 - Hardening + Pre-Backend Prep
+## Phase 4 - Hardening + Data Layer Expansion
 ### Milestones
-- [ ] Extract adapter interfaces and remove backend assumptions from UI.
+- [ ] Extract adapter interfaces and remove SQLite/FastAPI coupling from UI.
 - [ ] Add import validation, data quality checks, and conflict handling.
 - [ ] Add portfolio snapshots and basic performance trend view.
-- [ ] Prepare backend contract draft (types, queries, mutation shapes) without implementing server.
+- [ ] Prepare migration contract draft (types, queries, mutation shapes) for GraphQL transition.
 
 ### Exit Criteria
-- Frontend is stable and cleanly ready to switch data providers.
+- App is stable and cleanly ready to switch from SQLite/FastAPI to production-grade backend.
 
-## Phase 4 - Backend Introduction (Python + Postgres + GraphQL)
+## Phase 5 - Backend Production Introduction (Python + Postgres + GraphQL)
 ### Milestones
 - [ ] Stand up Python backend project and Postgres schema.
 - [ ] Implement GraphQL API for owners/accounts/holdings/prices/snapshots.
-- [ ] Add sync workers for Google Sheets + Twelve Data.
+- [ ] Add sync workers for Google Sheets + quote providers.
 - [ ] Move frontend from local adapters to API adapters.
 - [ ] Add auth strategy and environment-specific config.
 
 ### Exit Criteria
 - Production-capable data layer with historical persistence and reliable sync.
 
-## Phase 5 - Intelligence + Production Readiness
+## Phase 6 - Intelligence + Production Readiness
 ### Milestones
 - [ ] Add backtesting/replay for DCA rules.
 - [ ] Add alerting/watchlist workflows.

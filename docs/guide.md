@@ -66,7 +66,7 @@ This file is a running tutorial log that explains implementation decisions, not 
 - Why this approach: It validates ingestion and storage with real user data before building the full table/filter/metrics stack.
 - Alternatives considered: Waiting to implement import until the entire table architecture was complete.
 - Tradeoffs: This is intentionally simple and not yet normalized to final domain/account aggregation models.
-- Follow-ups: Add normalized holdings model, account-level selectors, and Twelve Data enrichment on top of this baseline.
+- Follow-ups: Add normalized holdings model, account-level selectors, and quote-provider enrichment on top of this baseline.
 
 ### 2026-02-20 - Source tree convention refactor
 - Phase: 0
@@ -91,3 +91,158 @@ This file is a running tutorial log that explains implementation decisions, not 
 - Alternatives considered: Keeping strict raw HTML without visual affordances.
 - Tradeoffs: Slightly more presentational code in this temporary validation surface.
 - Follow-ups: Replace temporary table markup with shadcn-first components once validation scope is complete.
+
+### 2026-02-20 - V0 design lab route with 10 concepts
+- Phase: 0
+- Summary: Added a dedicated `/design-v0` page that presents ten distinct shadcn-based layout directions for selecting a v0 visual system.
+- Why this approach: It de-risks design choices early by comparing concrete UI directions before committing to a single production pattern.
+- Alternatives considered: Iterating only one design direction in-place on the current page.
+- Tradeoffs: Extra exploratory UI code that may be partially discarded after direction selection.
+- Follow-ups: Choose one design direction and extract shared tokens/patterns into reusable app components.
+
+### 2026-02-20 - Folio-inspired baseline selected for `/design-v0`
+- Phase: 0
+- Summary: Replaced the 10-concept design lab with one interactive, Folio-inspired baseline dashboard component (`design-v0-dashboard`) and updated the home-page CTA to point to this baseline flow.
+- Why this approach: The project now has a concrete visual direction to iterate against, which is better for tuning table density, metric hierarchy, and filter behavior than continuing broad concept exploration.
+- Alternatives considered: Keeping the concept gallery and selecting a direction verbally, or jumping directly into the CSV validation page with ad hoc styling.
+- Tradeoffs: The baseline currently uses curated local sample data and handcrafted theme allocations, so it is design-forward rather than yet wired to imported CSV state.
+- Follow-ups: Reuse this visual system in the real holdings table components and replace mock metrics with selectors derived from imported portfolio data.
+
+### 2026-02-20 - Baseline filter controls switched to dropdowns
+- Phase: 0
+- Summary: Updated the baseline dashboard to use dropdown selectors for owner and account type filters, removed owner labels from holdings rows, and tightened top KPI card visual hierarchy.
+- Why this approach: Dropdowns reduce visual clutter in the table header while keeping filter intent explicit and consistent with the compact dashboard style.
+- Alternatives considered: Keeping chip-style toggles and only adjusting spacing.
+- Tradeoffs: Account filtering moved from multi-select chips to single-select dropdown (`all` plus one account type), which is simpler but less flexible.
+- Follow-ups: If multi-select account filtering is still needed, add a multi-select dropdown pattern with checkmarks while preserving the compact header layout.
+
+### 2026-02-20 - Baseline alignment polish + account multi-select dropdown
+- Phase: 0
+- Summary: Removed `Theme x%` helper text from table rows, tuned vertical alignment in theme tabs and donut center labels, and replaced account-type single-select with a compact in-place multi-select dropdown.
+- Why this approach: These tweaks reduce visual noise while preserving the same information architecture, and the multi-select dropdown restores filter flexibility without reintroducing header clutter.
+- Alternatives considered: Keeping native `<select multiple>` controls or restoring chip toggles.
+- Tradeoffs: Custom dropdown behavior adds local UI state and outside-click handling complexity.
+- Follow-ups: If this pattern is promoted beyond `/design-v0`, extract it into a reusable shadcn-style multiselect component under `src/components/*`.
+
+### 2026-02-22 - Phase 1 backend pivot: SQLite persistence + basic prices
+- Phase: 1
+- Summary: Reordered roadmap phases and implemented a production-shaped Phase 1 slice that replaces frontend `localStorage` persistence with a FastAPI + SQLite backend. Added backend CSV-import persistence endpoints, backend portfolio-view projection endpoint, a quote endpoint with in-memory TTL cache and stale fallback, and frontend API/TanStack Query integration including per-row last-price display.
+- Why this approach: This keeps current CSV parsing and table UX intact while removing browser-local persistence risk and introducing a backend contract early. It creates an immediate path for tree/allocation math centralization without waiting for the future Postgres/GraphQL migration.
+- Alternatives considered:
+- 1) Keep `localStorage` until Phase 4 and only draft backend contracts.
+- 2) Jump straight to SQLAlchemy + Alembic + Postgres now.
+- 3) Fetch quotes directly from frontend only and avoid backend quote endpoint.
+- Tradeoffs:
+- 1) Raw `sqlite3` + SQL is fast to ship but lacks migration/version tooling today.
+- 2) Backend quote cache is in-memory only; it resets on server restart.
+- 3) Holdings currently persist `reported_value` for Phase 1 table parity; full market-value derivation from live prices + allocation tree is a next step.
+- 4) Backend lint tooling (`ruff`) is configured but requires dev dependency install in backend venv.
+- Follow-ups:
+- 1) Add backend tests that assert import projection parity with existing table behavior.
+- 2) Start moving tree/allocation calculations into backend services and add absolute/node bidirectional conversion endpoints.
+- 3) Introduce DB migration tooling (Alembic or equivalent) before schema evolution accelerates.
+- 4) Decide whether long-term quote ownership stays frontend-first (TanStack Query direct provider) or backend-mediated for secrets/rate control.
+
+### 2026-02-22 - CSV duplicate ticker guard for quantity accuracy
+- Phase: 1
+- Summary: Updated the CSV import parser to detect duplicate ticker rows within a single owner CSV and keep only the latest row, with an import warning that calls out the duplicate and row numbers.
+- Why this approach: Duplicate rows are a common spreadsheet artifact and can make share quantities appear doubled when downstream aggregation sums rows by ticker.
+- Alternatives considered:
+- 1) Sum duplicate ticker rows by default.
+- 2) Reject the whole file on duplicate tickers.
+- Tradeoffs:
+- 1) Keeping the latest row assumes duplicates are accidental and latest is authoritative.
+- 2) If a user intentionally splits one ticker into multiple rows, they now need to consolidate before import.
+- Follow-ups:
+- 1) Add a UI toggle later if we need configurable duplicate behavior (`latest` vs `sum` vs `error`).
+- 2) Mirror this policy in backend-side CSV parsing when backend ingestion is introduced.
+
+### 2026-02-22 - Two-step import with pre-insert CSV preview
+- Phase: 1
+- Summary: Added a dedicated pre-insert preview path (`POST /api/import-owner/preview`) and converted the import UI to a two-step flow (`Preview CSV` -> `Confirm Import` / `Cancel`). Preview now shows replace impact, account-level totals, parser warnings, and sample rows before any DB write.
+- Why this approach: Your Google Sheets audit flow needs confidence before owner-scoped replacement happens. A preview gate prevents accidental wipes from malformed exports while preserving deterministic replace semantics on confirm.
+- Alternatives considered:
+- 1) Keep one-click import and only show delete/insert counts.
+- 2) Add full backup/rollback snapshots on import.
+- 3) Move preview calculations entirely frontend-side.
+- Tradeoffs:
+- 1) Two-step flow adds one click but significantly lowers import risk.
+- 2) Preview metrics are derived from parsed payload and DB counts; they are not a full row-level diff against existing holdings.
+- 3) Backend and frontend now share a small amount of import-shaping logic that should eventually be centralized behind backend CSV ingestion.
+- Follow-ups:
+- 1) Add backend tests for preview-account totals and owner-scoped row replacement counts.
+- 2) Optionally add a row-level `added/removed/changed` diff view if import review needs to be stricter.
+
+### 2026-02-22 - Backend tooling modernization + strict Python policy defaults
+- Phase: 1
+- Summary: Migrated backend tooling to a Python 3.12 + `uv` + `pyproject.toml` + Ruff workflow, removed `requirements*.txt`, switched backend scripts/docs to `uv run`/`uv sync`, and codified strict future Python standards in `AGENTS.md` and backend docs.
+- Why this approach: This eliminates split dependency sources and standardizes one fast, reproducible backend workflow for all future Python work.
+- Alternatives considered:
+- 1) Keep `requirements*.txt` and only add optional `uv`.
+- 2) Introduce heavier tooling (Poetry/PDM + mypy/pytest stack) in the same pass.
+- Tradeoffs:
+- 1) Team members now need `uv` installed (or a documented install step).
+- 2) Strict typing/security cleanup added upfront refactor cost but improves long-term backend reliability.
+- 3) `uv.lock` generation depends on network access to resolve packages.
+- Follow-ups:
+- 1) Add backend tests that assert preview totals and owner-scoped replacement behavior.
+- 2) Add CI job for `uv run ruff check .` once CI pipeline is introduced.
+- 3) Generate and commit `backend/uv.lock` from a network-enabled shell.
+
+### 2026-02-22 - Automatic backend `.env` loading
+- Phase: 1
+- Summary: Added backend startup loading for `backend/.env`, so API keys are picked up automatically without shell `source` commands. Added `backend/.env.example` and ignored `backend/.env` in git.
+- Why this approach: It removes repetitive setup steps and lowers local run friction while keeping secrets out of source control.
+- Alternatives considered:
+- 1) Require manual environment exports for every shell session.
+- 2) Add external settings libraries before backend provider expansion.
+- Tradeoffs:
+- 1) Current loader is intentionally simple (`KEY=VALUE` lines); advanced dotenv interpolation is not supported.
+- 2) Startup config remains deterministic and explicit with minimal dependency surface.
+- Follow-ups:
+- 1) If config complexity grows, migrate to a dedicated typed settings layer.
+
+### 2026-02-22 - Quote provider migration to Finnhub
+- Phase: 1
+- Summary: Switched backend quote fetching from the previous provider to Finnhub and removed old-provider references from backend/docs/task boards.
+- Why this approach: Finnhub aligns better with the active plan and keeps API key handling centralized in backend environment config.
+- Alternatives considered:
+- 1) Keep the previous provider as primary and add Finnhub as fallback.
+- 2) Keep provider references provider-agnostic without concrete implementation.
+- Tradeoffs:
+- 1) Finnhub free-tier limits still require request discipline and caching.
+- 2) Historical window data and richer market endpoints may require provider abstraction later.
+- Follow-ups:
+- 1) Add a provider interface to support fallback/swap (e.g., Finnhub -> Alpaca) without endpoint changes.
+- 2) Add backend tests for error-path handling (`missing key`, `provider error`, `non-positive price`).
+
+### 2026-02-22 - Backend safety hardening for import + quotes
+- Phase: 1
+- Summary: Hardened backend request/data handling and quote fetching by enforcing stricter import payload validation (finite non-negative numeric fields, non-empty rows, parsed timestamp), preventing empty-valid-data replacement writes, adding duplicate-symbol rejection in backend import parsing, and converting `/api/prices` to async `httpx.AsyncClient` with bounded concurrency and safer error mapping.
+- Why this approach: It closes concrete reliability/security gaps from code review without changing the external endpoint shape. The import path now fails fast before destructive replacement, and quote failures no longer risk leaking request URL/token details.
+- Alternatives considered:
+- 1) Keep current behavior and rely on frontend sanitization only.
+- 2) Add broad try/except in routes but leave repository/provider semantics unchanged.
+- 3) Move immediately to a full provider abstraction/retry library and background quote jobs.
+- Tradeoffs:
+- 1) Backend now rejects duplicate ticker rows explicitly, which is stricter than a silent overwrite and may surface payload errors that previously passed.
+- 2) Async quote fetching improves throughput but introduces shared async client/cache lifecycle management.
+- 3) Import metadata fields (`sourceFileName`, `importedAtIso`) are validated more strictly but still not persisted as audit records yet.
+- Follow-ups:
+- 1) Add backend tests for duplicate-row rejection, empty-valid-import rejection, and non-finite numeric payload rejection.
+- 2) Persist import metadata/audit history if import provenance becomes a product requirement.
+- 3) Consider owner list dynamic loading from DB to remove hardcoded owner display constraints.
+
+### 2026-02-22 - Backend PR-review rubric added to agent policy
+- Phase: 1
+- Summary: Expanded `AGENTS.md` with an explicit backend PR-review checklist and enforcement lens set: async correctness, DB/transaction safety, input validation/edge cases, error handling, architecture/coupling, and security defaults.
+- Why this approach: The backend policy was too generic and made review quality dependent on memory. A concrete rubric makes reviews repeatable and catches high-impact defects (event-loop blocking, delete-before-validate writes, token leaks, malformed provider responses) earlier.
+- Alternatives considered:
+- 1) Keep checklist only in an optional skill prompt.
+- 2) Add ad hoc review guidance to PR descriptions instead of central policy.
+- Tradeoffs:
+- 1) Slightly more upfront review overhead per backend change.
+- 2) Stronger policy language can surface more blocking findings during Phase 1 iterations.
+- Follow-ups:
+- 1) Add automated backend tests mapped to rubric categories so critical checks are not manual-only.
+- 2) Revisit rubric strictness in Phase 4+ when schema/API surface expands.

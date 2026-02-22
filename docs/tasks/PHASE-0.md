@@ -13,7 +13,7 @@
 - [x] Support cash amounts from `t$`, `i$`, `r$` when present.
 - [x] Assign owner per uploaded CSV file (two-file import workflow, one per owner).
 - [~] Persist imported data and UI filters in `localStorage`.
-- [ ] Build price adapter for Twelve Data with retry + rate-limit handling.
+- [ ] Build quote adapter with retry + rate-limit handling.
 - [ ] Add quote refresh cadence (10-minute target) with stale-cache fallback on fetch failure.
 - [ ] Add manual ticker metadata tagging (`asset_type`, `sector`, `etf_subtype`) with `unclassified` fallback.
 - [~] Create computed metrics module for allocation percentages.
@@ -38,6 +38,24 @@
 - [x] Exclude rows from a table when the matching `$` column is missing.
 - [x] Exclude non-cash tickers with zero quantity from tables.
 - [x] Add light readability styling to forms/tables while keeping validation UI simple.
+
+## Design Exploration Slice (Done)
+- [x] Add `/design-v0` route with ten distinct shadcn-based design directions.
+- [x] Add reusable shadcn-style `ui` primitives under `src/components/ui/*` for consistent composition.
+
+## Design Baseline Selection Slice (Done)
+- [x] Replace `/design-v0` concept gallery with one selected Folio-inspired baseline screen.
+- [x] Add React-driven owner/account/theme interactions to validate dashboard information density.
+- [x] Keep baseline sample data Phase-0 compliant (stocks/ETFs + cash only, no crypto).
+- [x] Update home navigation CTA text to reflect baseline workflow.
+
+## Design Baseline Iteration Slice (Done)
+- [x] Refine top KPI cards for cleaner spacing and hierarchy.
+- [x] Remove per-row owner label text from holdings table.
+- [x] Convert owner and account filters from chip toggles to dropdown selectors.
+- [x] Remove per-row theme-allocation helper text from holdings table.
+- [x] Improve theme-tab vertical alignment and donut center-label alignment.
+- [x] Replace account-type single-select with a compact multi-select dropdown pattern.
 
 ## Notes
 - Backend and database are intentionally out of scope for this phase.

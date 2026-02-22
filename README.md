@@ -29,4 +29,12 @@ bun format
 bun format:check
 bun test
 bun test:watch
+bun run backend:sync
+bun run backend:dev
+bun run backend:lint
+bun run backend:format
+bun run be:sync
+bun run be:run
+bun run be:lint
+bun run be:format
 ```

@@ -1,9 +1,11 @@
+import { type PriceItem } from '@/adapters/backend-api'
 import { type PortfolioTableRow } from '@/lib/tables'
 
 interface PortfolioTableProps {
   title: string
   portfolioTotalDollar: number
   rows: PortfolioTableRow[]
+  priceByTicker?: Record<string, PriceItem>
 }
 
 const AMOUNT_FORMATTER = new Intl.NumberFormat('en-US', {
@@ -16,7 +18,7 @@ const MONEY_FORMATTER = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 })
 
-export function PortfolioTable({ title, portfolioTotalDollar, rows }: PortfolioTableProps) {
+export function PortfolioTable({ title, portfolioTotalDollar, rows, priceByTicker }: PortfolioTableProps) {
   return (
     <section className='space-y-2'>
       <h3 className='text-base font-semibold'>{title}</h3>
@@ -26,6 +28,7 @@ export function PortfolioTable({ title, portfolioTotalDollar, rows }: PortfolioT
           <tr className='bg-muted/40'>
             <th>Ticker</th>
             <th>Amount</th>
+            <th>Last Price</th>
             <th>Total $</th>
             <th>% of total portfolio</th>
           </tr>
@@ -35,6 +38,7 @@ export function PortfolioTable({ title, portfolioTotalDollar, rows }: PortfolioT
             <tr key={row.ticker} className='border-t border-border'>
               <td className='px-2 py-1.5 font-medium'>{row.ticker}</td>
               <td className='px-2 py-1.5 text-right'>{formatAmount(row)}</td>
+              <td className='px-2 py-1.5 text-right'>{formatPrice(row, priceByTicker)}</td>
               <td className='px-2 py-1.5 text-right'>{MONEY_FORMATTER.format(row.totalDollar)}</td>
               <td className='px-2 py-1.5 text-right'>{formatPercent(row.percentOfPortfolio)}</td>
             </tr>
@@ -55,4 +59,28 @@ function formatAmount(row: PortfolioTableRow): string {
 
 function formatPercent(value: number): string {
   return `${(value * 100).toFixed(2)}%`
+}
+
+function formatPrice(
+  row: PortfolioTableRow,
+  priceByTicker?: Record<string, PriceItem>,
+): string {
+  if (row.isCash) {
+    return ''
+  }
+
+  const price = priceByTicker?.[row.ticker]
+  if (!price) {
+    return '--'
+  }
+
+  if (price.price === null) {
+    return price.source === 'error' ? 'err' : '--'
+  }
+
+  if (price.source === 'stale') {
+    return `${MONEY_FORMATTER.format(price.price)}*`
+  }
+
+  return MONEY_FORMATTER.format(price.price)
 }
