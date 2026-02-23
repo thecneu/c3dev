@@ -1,206 +1,191 @@
-import { useCallback, useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 
-import {
-  type BackendImportedHoldingRow,
-  type ImportOwnerPayload,
-  type ImportPreviewResponse,
-  type PortfolioViewData,
-  fetchPortfolioView,
-  fetchPrices,
-  importOwnerRows,
-  previewOwnerImport,
-} from '@/adapters/backend-api'
-import { CashSummaryTable } from '@/components/cash-summary-table/cash-summary-table'
-import { ImportPreview } from '@/components/import-preview/import-preview'
-import { OwnerImportForm } from '@/components/owner-import-form/owner-import-form'
-import { PortfolioTable } from '@/components/portfolio-table/portfolio-table'
+import { usePortfolioFilterUrlState } from '@/adapters/portfolio-filter-url'
+import { useFailedPriceRetryCoordinator, usePortfolioPricesQuery, usePortfolioViewQuery } from '@/adapters/portfolio-hooks'
+import { HoldingsTable } from '@/components/holdings-table/holdings-table'
+import { OwnerSummary } from '@/components/owner-summary/owner-summary'
+import { PortfolioFilters } from '@/components/portfolio-filters/portfolio-filters'
+import { PortfolioLoadingSkeleton } from '@/components/portfolio-loading-skeleton/portfolio-loading-skeleton'
+import { QueryError } from '@/components/query-error/query-error'
 import { Button } from '@/components/ui/button'
-import { importHoldingsCsv } from '@/lib/csv'
-import { type OwnerId } from '@/lib/model'
+import { GearIcon } from '@/components/ui/gear-icon'
+import { type PortfolioPosition, buildAggregatedTableRows, buildOwnerSummary } from '@/lib/portfolio-view'
 
-const EMPTY_VIEW_DATA: PortfolioViewData = {
-  cashSummary: [],
-  tables: [],
-}
-
-interface PendingPreviewState {
-  payload: ImportOwnerPayload
-  preview: ImportPreviewResponse
-  rowWarnings: string[]
-}
+const EMPTY_POSITIONS: PortfolioPosition[] = []
 
 export function HomePage() {
-  const [lastWarnings, setLastWarnings] = useState<string[]>([])
-  const [pendingPreview, setPendingPreview] = useState<PendingPreviewState | null>(null)
-  const queryClient = useQueryClient()
+  const {
+    selectedOwners,
+    selectedAccounts,
+    setSelectedOwners,
+    setSelectedAccounts,
+  } = usePortfolioFilterUrlState()
 
-  const portfolioViewQuery = useQuery({
-    queryKey: ['portfolio-view'],
-    queryFn: fetchPortfolioView,
-    staleTime: 30_000,
-  })
+  const portfolioViewQuery = usePortfolioViewQuery()
+  const positions = portfolioViewQuery.data?.positions ?? EMPTY_POSITIONS
 
-  const previewMutation = useMutation({
-    mutationFn: previewOwnerImport,
-  })
-
-  const importMutation = useMutation({
-    mutationFn: importOwnerRows,
-    onSuccess: (nextView) => {
-      queryClient.setQueryData(['portfolio-view'], nextView)
-    },
-  })
-
-  const tableData = portfolioViewQuery.data ?? EMPTY_VIEW_DATA
   const tickers = useMemo(
     () =>
-      [...new Set(tableData.tables.flatMap((table) => table.rows.filter((row) => !row.isCash).map((row) => row.ticker)))].sort(),
-    [tableData.tables],
+      [...new Set(positions.filter((position) => !position.isCash).map((position) => position.ticker))].sort(),
+    [positions],
   )
-  const pricesQuery = useQuery({
-    queryKey: ['prices', tickers.join(',')],
-    queryFn: () => fetchPrices(tickers),
-    enabled: tickers.length > 0,
-    staleTime: 60_000,
-    refetchInterval: 120_000,
+  const pricesQuery = usePortfolioPricesQuery(tickers)
+  const failedPriceRetry = useFailedPriceRetryCoordinator({
+    tickers,
+    prices: pricesQuery.data,
+    isBaseFetching: pricesQuery.isFetching,
+    baseDataUpdatedAt: pricesQuery.dataUpdatedAt,
   })
-  const priceByTicker = pricesQuery.data
+
+  const ownerSummary = useMemo(
+    () =>
+      buildOwnerSummary({
+        positions,
+        priceByTicker: failedPriceRetry.prices,
+      }),
+    [failedPriceRetry.prices, positions],
+  )
+
+  const tableRowsResult = useMemo(
+    () =>
+      buildAggregatedTableRows({
+        positions,
+        selectedOwners,
+        selectedAccounts,
+        priceByTicker: failedPriceRetry.prices,
+      }),
+    [failedPriceRetry.prices, positions, selectedAccounts, selectedOwners],
+  )
+
   const priceStats = useMemo(() => {
-    const entries = Object.values(priceByTicker ?? {})
+    const entries = Object.values(failedPriceRetry.prices ?? {})
     return {
       live: entries.filter((entry) => entry.source === 'live').length,
       stale: entries.filter((entry) => entry.source === 'stale').length,
       error: entries.filter((entry) => entry.source === 'error').length,
       total: entries.length,
     }
-  }, [priceByTicker])
+  }, [failedPriceRetry.prices])
 
-  const handlePreview = useCallback(
-    async (owner: OwnerId, file: File): Promise<void> => {
-      const csvText = await file.text()
-      const parsed = importHoldingsCsv({ owner, fileName: file.name, csvText })
-
-      const payload: ImportOwnerPayload = {
-        owner,
-        sourceFileName: file.name,
-        importedAtIso: new Date().toISOString(),
-        rows: parsed.rows.map<BackendImportedHoldingRow>((row) => ({
-          ticker: row.ticker,
-          taxShares: row.taxShares,
-          tradShares: row.tradShares,
-          rothShares: row.rothShares,
-          taxCash: row.taxCash,
-          tradCash: row.tradCash,
-          rothCash: row.rothCash,
-        })),
-      }
-      const preview = await previewMutation.mutateAsync(payload)
-      setPendingPreview({
-        payload,
-        preview,
-        rowWarnings: parsed.rowWarnings,
-      })
-    },
-    [previewMutation],
-  )
-
-  const handleConfirmImport = useCallback(async (): Promise<void> => {
-    if (!pendingPreview) {
-      return
+  const priceRetryStatusText = useMemo(() => {
+    if (failedPriceRetry.isRetrying) {
+      return `Auto-retrying failed quotes now (${failedPriceRetry.retriesCompleted + 1}/${failedPriceRetry.maxRetries})`
     }
 
-    await importMutation.mutateAsync(pendingPreview.payload)
-    setLastWarnings(pendingPreview.rowWarnings)
-    setPendingPreview(null)
-  }, [importMutation, pendingPreview])
+    if (failedPriceRetry.nextRetryDelayMs !== null && failedPriceRetry.failedCount > 0) {
+      const seconds = Math.ceil(failedPriceRetry.nextRetryDelayMs / 1000)
+      return `Retrying failed quotes in ${seconds}s (${failedPriceRetry.retriesCompleted + 1}/${failedPriceRetry.maxRetries})`
+    }
 
-  const handleCancelPreview = useCallback(() => {
-    setPendingPreview(null)
-  }, [])
+    if (failedPriceRetry.isCapped && failedPriceRetry.failedCount > 0) {
+      return 'Some quotes are still unavailable; auto-retry is paused until the normal 10-minute refresh.'
+    }
+
+    return null
+  }, [
+    failedPriceRetry.failedCount,
+    failedPriceRetry.isCapped,
+    failedPriceRetry.isRetrying,
+    failedPriceRetry.maxRetries,
+    failedPriceRetry.nextRetryDelayMs,
+    failedPriceRetry.retriesCompleted,
+  ])
+  const { retryFailedNow } = failedPriceRetry
+
+  const handlePortfolioRetry = useCallback(() => {
+    void portfolioViewQuery.refetch()
+  }, [portfolioViewQuery])
+
+  const handlePricesRetry = useCallback(() => {
+    void pricesQuery.refetch()
+  }, [pricesQuery])
+
+  const handleRetryFailedQuotes = useCallback(() => {
+    void retryFailedNow()
+  }, [retryFailedNow])
 
   return (
-    <main className='mx-auto max-w-6xl space-y-6 px-4 py-5'>
+    <main className='mx-auto max-w-6xl space-y-5 px-4 py-5'>
       <header className='space-y-1'>
         <div className='flex items-center justify-between gap-3'>
-          <h1 className='text-xl font-semibold'>CSV Import Validation</h1>
-          <Button asChild size='sm' variant='outline'>
-            <Link to='/design-v0'>Open V0 Design Baseline</Link>
-          </Button>
+          <h1 className='text-xl font-semibold'>Phase 0.2 - Portfolio Workspace</h1>
+          <div className='flex items-center gap-2'>
+            <Button asChild size='sm' variant='outline'>
+              <Link to='/design-v0'>Open V0 Design Baseline</Link>
+            </Button>
+            <Button asChild size='sm' variant='outline'>
+              <Link aria-label='Open tagging workspace' to='/tagging'>
+                <GearIcon />
+              </Link>
+            </Button>
+          </div>
         </div>
         <p className='text-sm text-muted-foreground'>
-          Upload one CSV per owner. Data is persisted in SQLite via FastAPI.
+          Portfolio view with owner/account filters and live-or-stale quote context.
         </p>
       </header>
 
-      <OwnerImportForm
-        hasPreview={pendingPreview !== null}
-        isConfirming={importMutation.isPending}
-        isPreviewing={previewMutation.isPending}
-        onCancelPreview={handleCancelPreview}
-        onConfirmImport={handleConfirmImport}
-        onPreview={handlePreview}
-        previewOwner={pendingPreview?.payload.owner ?? null}
-      />
-
-      {portfolioViewQuery.isLoading ? (
-        <section className='rounded-md border border-border p-3 text-sm text-muted-foreground'>Loading portfolio data...</section>
-      ) : null}
+      {portfolioViewQuery.isLoading ? <PortfolioLoadingSkeleton /> : null}
 
       {portfolioViewQuery.error ? (
-        <section className='rounded-md border border-destructive p-3 text-sm text-destructive'>
-          Failed to load portfolio view: {portfolioViewQuery.error instanceof Error ? portfolioViewQuery.error.message : 'Unknown error'}
-        </section>
+        <QueryError
+          title='Failed to load portfolio view'
+          message={portfolioViewQuery.error.message}
+          onRetry={handlePortfolioRetry}
+          isRetrying={portfolioViewQuery.isFetching}
+        />
       ) : null}
 
-      {importMutation.error ? (
-        <section className='rounded-md border border-destructive p-3 text-sm text-destructive'>
-          Import failed: {importMutation.error instanceof Error ? importMutation.error.message : 'Unknown error'}
-        </section>
-      ) : null}
+      {!portfolioViewQuery.error && !portfolioViewQuery.isLoading ? (
+        <>
+          <OwnerSummary summary={ownerSummary} />
 
-      {previewMutation.error ? (
-        <section className='rounded-md border border-destructive p-3 text-sm text-destructive'>
-          Preview failed: {previewMutation.error instanceof Error ? previewMutation.error.message : 'Unknown error'}
-        </section>
-      ) : null}
-
-      {pendingPreview ? (
-        <ImportPreview preview={pendingPreview.preview} warnings={pendingPreview.rowWarnings} />
-      ) : null}
-
-      {pendingPreview === null && lastWarnings.length > 0 ? (
-        <section className='space-y-1 rounded-md border border-border p-3'>
-          <h2 className='text-sm font-semibold'>Import warnings</h2>
-          {lastWarnings.slice(0, 10).map((warning) => (
-            <p key={warning} className='text-sm text-muted-foreground'>
-              {warning}
-            </p>
-          ))}
-        </section>
-      ) : null}
-
-      {tickers.length > 0 ? (
-        <section className='rounded-md border border-border p-3 text-sm text-muted-foreground'>
-          Prices ({priceStats.total}): live {priceStats.live}, stale {priceStats.stale}, errors {priceStats.error}
-          {pricesQuery.isFetching ? ' - refreshing...' : null}
-        </section>
-      ) : null}
-
-      <CashSummaryTable rows={tableData.cashSummary} />
-
-      <section className='grid gap-6 md:grid-cols-2'>
-        {tableData.tables.map((table) => (
-          <PortfolioTable
-            key={`${table.owner}-${table.type}`}
-            title={table.title}
-            portfolioTotalDollar={table.portfolioTotalDollar}
-            rows={table.rows}
-            priceByTicker={priceByTicker}
+          <PortfolioFilters
+            selectedAccounts={selectedAccounts}
+            selectedOwners={selectedOwners}
+            onAccountsChange={setSelectedAccounts}
+            onOwnersChange={setSelectedOwners}
           />
-        ))}
-      </section>
+
+          <HoldingsTable
+            rows={tableRowsResult.rows}
+            selectedTotalDollar={tableRowsResult.selectedTotalDollar}
+          />
+
+          {tickers.length > 0 ? (
+            <section className='rounded-md border border-border p-3 text-sm text-muted-foreground'>
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <p>
+                  Prices ({priceStats.total}): live {priceStats.live}, stale {priceStats.stale}, errors {priceStats.error}
+                  {pricesQuery.isFetching ? ' - refreshing...' : null}
+                  {priceRetryStatusText ? ` - ${priceRetryStatusText}` : null}
+                </p>
+                {failedPriceRetry.failedCount > 0 ? (
+                  <Button
+                    disabled={failedPriceRetry.isRetrying}
+                    onClick={handleRetryFailedQuotes}
+                    size='sm'
+                    type='button'
+                    variant='outline'
+                  >
+                    {failedPriceRetry.isRetrying ? 'Retrying failed...' : 'Retry failed now'}
+                  </Button>
+                ) : null}
+              </div>
+            </section>
+          ) : null}
+
+          {pricesQuery.error ? (
+            <QueryError
+              title='Failed to load prices'
+              message={pricesQuery.error.message}
+              onRetry={handlePricesRetry}
+              isRetrying={pricesQuery.isFetching}
+            />
+          ) : null}
+        </>
+      ) : null}
     </main>
   )
 }

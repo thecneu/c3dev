@@ -29,5 +29,6 @@ coverage
 backend/.venv
 backend/.env
 backend/c3.sqlite3
+backend/.seed
 backend/**/__pycache__
 backend/**/*.pyc

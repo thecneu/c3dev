@@ -145,6 +145,7 @@ Build a portfolio intelligence web app that helps answer: "What should I buy tod
 - `Planned`
 - `In Progress`
 - `Done`
+- Every phase version gets its own file, including minor versions (for example `PHASE-0.2.md`).
 
 4. Implement in vertical slices (data model -> selector/state -> UI -> tests).
 5. Run relevant checks based on edit size:

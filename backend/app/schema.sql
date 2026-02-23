@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS holdings (
     portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
     ticker_id INTEGER NOT NULL REFERENCES tickers(id),
     shares REAL NOT NULL DEFAULT 0,
-    reported_value REAL,
+    cash_dollar REAL,
     target_pct_of_node REAL,
     UNIQUE(portfolio_id, ticker_id)
 );

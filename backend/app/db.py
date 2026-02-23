@@ -19,3 +19,26 @@ def init_db() -> None:
     schema_sql = SCHEMA_PATH.read_text(encoding="utf-8")
     with get_connection() as connection:
         connection.executescript(schema_sql)
+        migrate_holdings_table(connection)
+
+
+def migrate_holdings_table(connection: sqlite3.Connection) -> None:
+    columns = connection.execute("PRAGMA table_info(holdings)").fetchall()
+    column_names = {str(column["name"]) for column in columns}
+    if "reported_value" not in column_names and "cash_dollar" in column_names:
+        return
+
+    connection.execute("DROP TABLE IF EXISTS holdings")
+    connection.execute(
+        """
+        CREATE TABLE holdings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            portfolio_id INTEGER NOT NULL REFERENCES portfolios(id),
+            ticker_id INTEGER NOT NULL REFERENCES tickers(id),
+            shares REAL NOT NULL DEFAULT 0,
+            cash_dollar REAL,
+            target_pct_of_node REAL,
+            UNIQUE(portfolio_id, ticker_id)
+        )
+        """
+    )

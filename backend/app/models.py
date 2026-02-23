@@ -52,39 +52,23 @@ class ImportPreviewResponse(BaseModel):
     sampleRows: list[ImportedHoldingRow]
 
 
-class PortfolioTableRowResponse(BaseModel):
+class PortfolioPositionResponse(BaseModel):
+    owner: OwnerName
+    accountType: AccountType
     ticker: str
-    amount: float | None
-    totalDollar: float
-    percentOfPortfolio: float
+    shares: float | None
+    cashDollar: float | None
     isCash: bool
 
 
-class PortfolioTableResponse(BaseModel):
-    owner: OwnerName
-    type: AccountType
-    title: str
-    rows: list[PortfolioTableRowResponse]
-    portfolioTotalDollar: float
-    cashTotalDollar: float
-
-
-class CashSummaryRowResponse(BaseModel):
-    owner: OwnerName
-    type: AccountType
-    title: str
-    cashTotalDollar: float
-    portfolioTotalDollar: float
-
-
 class PortfolioViewResponse(BaseModel):
-    cashSummary: list[CashSummaryRowResponse]
-    tables: list[PortfolioTableResponse]
+    positions: list[PortfolioPositionResponse]
 
 
 class PriceItemResponse(BaseModel):
     symbol: str
     price: float | None
+    dayChangePercent: float | None = None
     asOfIso: str | None
     source: Literal["live", "stale", "error"]
     error: str | None = None

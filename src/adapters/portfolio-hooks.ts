@@ -1,0 +1,225 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+
+import { type UseMutationResult, type UseQueryResult, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import {
+  type ImportOwnerPayload,
+  type ImportPreviewResponse,
+  type PortfolioViewData,
+  type PriceItem,
+  fetchPortfolioView,
+  fetchPrices,
+  importOwnerRows,
+  previewOwnerImport,
+} from '@/adapters/backend-api'
+import {
+  FAST_RETRY_DELAYS_MS,
+  collectFailedSymbols,
+  getFastRetryDelayMs,
+  mergePriceMaps,
+} from '@/lib/failed-price-retry'
+import { queryKeys } from '@/lib/query-keys'
+
+export function usePortfolioViewQuery(): UseQueryResult<PortfolioViewData, Error> {
+  return useQuery<PortfolioViewData, Error>({
+    queryKey: queryKeys.portfolioView(),
+    queryFn: fetchPortfolioView,
+    staleTime: 30_000,
+  })
+}
+
+export function usePortfolioPricesQuery(
+  tickers: string[],
+): UseQueryResult<Record<string, PriceItem>, Error> {
+  const normalizedTickers = normalizeTickers(tickers)
+  return useQuery<Record<string, PriceItem>, Error>({
+    queryKey: queryKeys.prices(normalizedTickers),
+    queryFn: () => fetchPrices(normalizedTickers),
+    enabled: normalizedTickers.length > 0,
+    staleTime: 600_000,
+    refetchInterval: 600_000,
+  })
+}
+
+interface FailedPriceRetryCoordinatorParams {
+  tickers: string[]
+  prices: Record<string, PriceItem> | undefined
+  isBaseFetching: boolean
+  baseDataUpdatedAt: number
+}
+
+interface FailedPriceRetryCoordinatorState {
+  prices: Record<string, PriceItem> | undefined
+  failedSymbols: string[]
+  failedCount: number
+  isRetrying: boolean
+  retriesCompleted: number
+  maxRetries: number
+  nextRetryDelayMs: number | null
+  isCapped: boolean
+  retryFailedNow: () => Promise<void>
+}
+
+export function useFailedPriceRetryCoordinator({
+  tickers,
+  prices,
+  isBaseFetching,
+  baseDataUpdatedAt,
+}: FailedPriceRetryCoordinatorParams): FailedPriceRetryCoordinatorState {
+  const normalizedTickers = useMemo(() => normalizeTickers(tickers), [tickers])
+  const tickersSignature = useMemo(() => normalizedTickers.join(','), [normalizedTickers])
+
+  const [retryOverrides, setRetryOverrides] = useState<Record<string, PriceItem>>({})
+  const [isRetrying, setIsRetrying] = useState(false)
+  const [retriesCompleted, setRetriesCompleted] = useState(0)
+  const [nextRetryDelayMs, setNextRetryDelayMs] = useState<number | null>(null)
+  const [isCapped, setIsCapped] = useState(false)
+
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const clearRetryTimer = useCallback(() => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+  }, [])
+
+  const effectivePrices = useMemo(() => {
+    const merged = mergePriceMaps(prices, retryOverrides)
+    if (Object.keys(merged).length === 0) {
+      return undefined
+    }
+    return merged
+  }, [prices, retryOverrides])
+
+  const failedSymbols = useMemo(
+    () => collectFailedSymbols(normalizedTickers, effectivePrices),
+    [normalizedTickers, effectivePrices],
+  )
+
+  const runFailedRetry = useCallback(async (symbols: string[]): Promise<void> => {
+    if (symbols.length === 0) {
+      return
+    }
+
+    setIsRetrying(true)
+    setNextRetryDelayMs(null)
+    try {
+      const refreshed = await fetchPrices(symbols)
+      setRetryOverrides((current) => mergePriceMaps(current, refreshed))
+    } catch {
+      // Keep current failed symbols and continue backoff flow on transient errors.
+    } finally {
+      setIsRetrying(false)
+      setRetriesCompleted((current) => current + 1)
+    }
+  }, [])
+
+  const retryFailedNow = useCallback(async (): Promise<void> => {
+    if (failedSymbols.length === 0 || isRetrying) {
+      return
+    }
+
+    clearRetryTimer()
+    setIsCapped(false)
+    setRetriesCompleted(0)
+    await runFailedRetry(failedSymbols)
+  }, [clearRetryTimer, failedSymbols, isRetrying, runFailedRetry])
+
+  useEffect(() => {
+    clearRetryTimer()
+    setRetryOverrides({})
+    setIsRetrying(false)
+    setRetriesCompleted(0)
+    setNextRetryDelayMs(null)
+    setIsCapped(false)
+  }, [baseDataUpdatedAt, clearRetryTimer, tickersSignature])
+
+  useEffect(() => {
+    if (failedSymbols.length === 0) {
+      clearRetryTimer()
+      setRetriesCompleted(0)
+      setNextRetryDelayMs(null)
+      setIsCapped(false)
+      return
+    }
+
+    if (isBaseFetching || isRetrying || isCapped) {
+      clearRetryTimer()
+      setNextRetryDelayMs(null)
+      return
+    }
+
+    if (timerRef.current !== null) {
+      return
+    }
+
+    const delay = getFastRetryDelayMs(retriesCompleted)
+    if (delay === null) {
+      setIsCapped(true)
+      setNextRetryDelayMs(null)
+      return
+    }
+
+    setNextRetryDelayMs(delay)
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null
+      void runFailedRetry(failedSymbols)
+    }, delay)
+  }, [
+    clearRetryTimer,
+    failedSymbols,
+    isBaseFetching,
+    isCapped,
+    isRetrying,
+    retriesCompleted,
+    runFailedRetry,
+  ])
+
+  useEffect(() => {
+    return () => {
+      clearRetryTimer()
+    }
+  }, [clearRetryTimer])
+
+  return {
+    prices: effectivePrices,
+    failedSymbols,
+    failedCount: failedSymbols.length,
+    isRetrying,
+    retriesCompleted,
+    maxRetries: FAST_RETRY_DELAYS_MS.length,
+    nextRetryDelayMs,
+    isCapped,
+    retryFailedNow,
+  }
+}
+
+export function usePreviewOwnerImportMutation(): UseMutationResult<
+  ImportPreviewResponse,
+  Error,
+  ImportOwnerPayload
+> {
+  return useMutation<ImportPreviewResponse, Error, ImportOwnerPayload>({
+    mutationFn: previewOwnerImport,
+  })
+}
+
+export function useImportOwnerRowsMutation(): UseMutationResult<
+  PortfolioViewData,
+  Error,
+  ImportOwnerPayload
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation<PortfolioViewData, Error, ImportOwnerPayload>({
+    mutationFn: importOwnerRows,
+    onSuccess: (nextView) => {
+      queryClient.setQueryData(queryKeys.portfolioView(), nextView)
+    },
+  })
+}
+
+function normalizeTickers(tickers: string[]): string[] {
+  return [...new Set(tickers.map((ticker) => ticker.trim().toUpperCase()).filter(Boolean))].sort()
+}

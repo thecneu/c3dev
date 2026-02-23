@@ -14,6 +14,9 @@ uv run uvicorn app.main:app --reload
 
 The SQLite database file is created at `backend/c3.sqlite3` on startup.
 
+Local seed snapshots are stored at `backend/.seed/latest-imports.json`.
+On startup, if `holdings` is empty and the seed file exists, the backend restores seeded imports automatically.
+
 ## Environment Variables
 
 - Create `backend/.env` (you can copy `backend/.env.example`).
@@ -23,7 +26,7 @@ The SQLite database file is created at `backend/c3.sqlite3` on startup.
 ## Endpoints
 
 - `GET /health`
-- `GET /api/portfolio-view`
+- `GET /api/portfolio-view` (returns flat position rows: owner/account/ticker/shares-or-cash)
 - `POST /api/import-owner/preview`
 - `POST /api/import-owner`
 - `GET /api/prices?symbols=AAPL,MSFT`

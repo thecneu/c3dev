@@ -7,6 +7,23 @@ Single portfolio operating system across owners and account types, with clear al
 ### Objective
 Get useful daily visibility with import + live pricing + sort/filter views.
 
+### Phase 0.2 Focus (Current)
+- Active task board: `docs/tasks/PHASE-0.2.md`
+- [x] Move to one aggregated holdings table.
+- [x] Add owner/account multi-select filters.
+- [x] Add stable owner summary with per-account `% of owner`.
+- [x] Add owner-level cash sub-rows in summary with per-account cash breakdown and grand cash alongside all-owners total.
+- [x] Shift valuation to API price for non-cash + CSV cash dollars.
+- [x] Add `% 1D` per-ticker day change visibility in the main holdings table.
+- [x] Move CSV import controls from home to a dedicated `/tagging` workflow route.
+- [x] Normalize `BATS:` ticker prefixes across import, portfolio-view read, and seed flows so symbols match quote expectations.
+- [x] Reposition home quote status strip (live/stale/error counts) below the holdings table.
+- [x] Add automatic failed-quote retries with a manual retry action to reduce refresh churn on transient provider failures.
+- [x] Persist home owner/account filters in URL query params so refresh/share preserves selector context.
+- [x] Remove persisted `reported_value` dependency from holdings persistence.
+- [x] Add one-command local FE+BE startup (`bun run start`) for faster daily workflow.
+- [ ] Add sidebar taxonomy breakdown (deferred to Phase 0.3 after label seeding).
+
 ### Milestones
 - [ ] Finalize frontend domain model for owners, accounts, holdings, sectors, ETF subtype.
 - [ ] Add CSV import path for wide-format sheet export (`ticker`, `t#`, `i#`, `r#`).

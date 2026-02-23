@@ -16,9 +16,16 @@ bun install
 bun dev
 ```
 
+## Run Frontend + Backend Together
+
+```bash
+bun run start
+```
+
 ## Scripts
 
 ```bash
+bun run start
 bun dev
 bun build
 bun preview

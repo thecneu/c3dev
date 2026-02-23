@@ -1,5 +1,7 @@
 # Phase 0 Task Board
 
+> Historical board for Phase 0.0/0.1 scope. Active 0.2 work now tracks in `docs/tasks/PHASE-0.2.md`.
+
 ## Status Legend
 - [ ] Planned
 - [~] In Progress

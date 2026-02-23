@@ -38,7 +38,11 @@ export function importHoldingsCsv({
       continue
     }
 
-    const ticker = tickerRaw.toUpperCase()
+    const ticker = normalizeTickerSymbol(tickerRaw)
+    if (!ticker) {
+      rowWarnings.push(`Row ${rowNumber}: skipped because ticker was empty after normalization.`)
+      continue
+    }
 
     const taxShares = parseNumber(readCell(row, columnIndex['t#']))
     const tradShares = parseNumber(readCell(row, columnIndex['i#']))
@@ -174,4 +178,12 @@ function parseNumber(raw: string): number | null {
     return null
   }
   return parsed
+}
+
+function normalizeTickerSymbol(raw: string): string {
+  let ticker = raw.trim().toUpperCase()
+  while (ticker.startsWith('BATS:')) {
+    ticker = ticker.slice('BATS:'.length).trim()
+  }
+  return ticker
 }

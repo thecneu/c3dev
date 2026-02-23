@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 from typing import Annotated
 
@@ -14,16 +15,32 @@ from .models import (
     PricesResponse,
 )
 from .prices import FinnhubPriceService
-from .repository import fetch_import_preview, fetch_portfolio_view, save_owner_import
+from .repository import (
+    ensure_seed_snapshot_from_db,
+    fetch_import_preview,
+    fetch_portfolio_view,
+    restore_seed_imports_if_empty,
+    save_owner_import,
+)
 from .settings import load_env_file
 
 price_service = FinnhubPriceService(ttl_seconds=120)
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     load_env_file()
     init_db()
+    restored_count = restore_seed_imports_if_empty()
+    if restored_count > 0:
+        logger.info("Restored %s owner import payload(s) from local seed file.", restored_count)
+
+    seeded_count = ensure_seed_snapshot_from_db()
+    if seeded_count > 0:
+        logger.info(
+            "Created local seed snapshot for %s owner(s) from current DB holdings.", seeded_count
+        )
     try:
         yield
     finally:

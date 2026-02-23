@@ -246,3 +246,158 @@ This file is a running tutorial log that explains implementation decisions, not 
 - Follow-ups:
 - 1) Add automated backend tests mapped to rubric categories so critical checks are not manual-only.
 - 2) Revisit rubric strictness in Phase 4+ when schema/API surface expands.
+
+### 2026-02-22 - Phase 0.2 one-table valuation workspace
+- Phase: 0.2
+- Summary: Replaced the six-table validation view with one aggregated holdings table, added stable owner summary totals, introduced owner/account multi-select dropdown filters, and moved valuation logic to API prices (`price * qty`) for non-cash plus CSV cash dollars for `CASH`.
+- Why this approach: It matches the target daily workflow (one decision table), keeps owner/account context visible without duplicate rows, and removes dependence on imported reported values for live allocation math.
+- Alternatives considered:
+- 1) Keep six owner/account tables and only restyle.
+- 2) Keep backend `reported_value` fallback for missing prices.
+- 3) Add sidebar taxonomy logic in the same slice.
+- Tradeoffs:
+- 1) Missing non-cash prices are now explicitly flagged and excluded from percentage denominators instead of silently using stale imported values.
+- 2) Backend holdings schema changed (destructive local migration accepted in this phase), so old local DBs need re-import.
+- 3) Sidebar taxonomy remains deferred to 0.3, so 0.2 optimizes table workflow first.
+- Follow-ups:
+- 1) Add 0.3 sidebar taxonomy cards once label metadata is seeded.
+- 2) Add richer table sort controls and price windows (`1d`, `1w`, `2w`, `1m`, `ytd`).
+
+### 2026-02-22 - Task board policy: phase-version file per release
+- Phase: process
+- Summary: Standardized task tracking so every phase version (major or minor) gets its own board file (for example `docs/tasks/PHASE-0.2.md`, `docs/tasks/PHASE-1.1.md`).
+- Why this approach: It keeps scope/history clean and prevents minor-phase work from being mixed into broader phase docs.
+- Alternatives considered:
+- 1) Keep one task board per major phase only.
+- 2) Track minor-phase deltas inline inside roadmap notes only.
+- Tradeoffs:
+- 1) More files in `docs/tasks`, but each remains focused and easier to audit.
+- 2) Requires small discipline overhead when a new phase version starts.
+- Follow-ups:
+- 1) Continue this convention for all future minor versions.
+
+### 2026-02-23 - Local seed snapshot for post-migration recovery
+- Phase: 0.2
+- Summary: Added local backend seed snapshots so successful owner imports are written to `backend/.seed/latest-imports.json`, then auto-restored on startup if `holdings` is empty.
+- Why this approach: The 0.2 holdings schema migration is intentionally destructive for old table shape; seed snapshots remove repeated manual CSV re-import after local DB resets.
+- Alternatives considered:
+- 1) Keep migration destructive with no recovery mechanism.
+- 2) Build full SQL data migration from old holdings schema.
+- 3) Add manual CLI export/import only.
+- Tradeoffs:
+- 1) Seed file is local-only and not committed by default, so each environment maintains its own restore data.
+- 2) Snapshot is owner-import payload based, not a full audit history.
+- Follow-ups:
+- 1) If needed, add explicit seed export/import commands for team-shared dev snapshots.
+
+### 2026-02-23 - One-command local FE+BE dev startup
+- Phase: 0.2
+- Summary: Added `bun run start` using `concurrently` so frontend (`vite`) and backend (`uvicorn`) start together from one command.
+- Why this approach: It removes repeated two-terminal setup friction for daily use and keeps the existing `bun dev` and `bun run backend:dev` scripts intact.
+- Alternatives considered:
+- 1) Keep separate manual commands only.
+- 2) Add a custom shell script for process orchestration.
+- Tradeoffs:
+- 1) Adds one dev dependency (`concurrently`) to the frontend toolchain.
+- 2) Combined logs are multiplexed, which is convenient but less isolated than separate terminals.
+- Follow-ups:
+- 1) If needed, add scoped variants later (for example frontend-only or backend-only with preset envs).
+
+### 2026-02-23 - Owner summary cash sub-rows and grand cash context
+- Phase: 0.2
+- Summary: Updated Owner Summary to keep existing owner/account totals while adding one extra cash row beneath each owner, and updated the top-right all-owners total label to include grand total cash in parentheses.
+- Why this approach: It preserves existing allocation visibility while making liquidity immediately visible at both owner and portfolio level without changing table filters or valuation logic.
+- Alternatives considered:
+- 1) Replace account columns with cash-only values.
+- 2) Show cash as inline text under owner name instead of a dedicated row.
+- Tradeoffs:
+- 1) The summary table is two rows per owner now, so vertical density increased slightly.
+- 2) Cash row is owner-level only; account-level cash breakout remains outside this component.
+- Follow-ups:
+- 1) If needed, add optional account-level cash cells in the cash row later.
+
+### 2026-02-23 - Owner summary cash row account breakdown
+- Phase: 0.2
+- Summary: Extended the Owner Summary cash sub-row so each owner now shows cash per account type (`tax`, `trad`, `roth`) in addition to owner cash total.
+- Why this approach: It preserves the original account allocation row while making cash location visible without extra clicks or switching context.
+- Alternatives considered:
+- 1) Replace the existing account total row with cash-only values.
+- 2) Add a separate secondary cash table outside Owner Summary.
+- Tradeoffs:
+- 1) The summary table remains denser (two rows per owner), but all key cash context is in one place.
+- 2) Account cash values are displayed as dollars only (no `% of owner` in cash row).
+- Follow-ups:
+- 1) If needed, add optional cash percentages per account in the cash sub-row.
+
+### 2026-02-23 - Tagging route split + `% 1D` holdings column
+- Phase: 0.2
+- Summary: Added a dedicated `/tagging` route for CSV import workflow (moved import/preview/confirm off home), added a gear-button shortcut from the home header, and added `% 1D` per-ticker day change to the holdings table using backend quote data.
+- Why this approach: Home now stays focused on live portfolio monitoring while import operations are isolated to a data-workflow screen. `% 1D` is a fast insight win with minimal UI/logic disruption and sets up future multi-window momentum columns.
+- Alternatives considered:
+- 1) Keep import on home and add `% 1D` only.
+- 2) Add full tagging/bucket UI in the same slice.
+- 3) Add portfolio-level day change aggregate before row-level `% 1D`.
+- Tradeoffs:
+- 1) `/tagging` currently hosts CSV tooling only; tagging controls are still deferred.
+- 2) `% 1D` is display-only in 0.2 (no sorting/control panel yet).
+- 3) Backend `/api/prices` contract expanded to include daily percent change, adding one more quote-field dependency.
+- Follow-ups:
+- 1) In 0.3, add tagging/bucket assignment UI on `/tagging`.
+- 2) Add sortable multi-window momentum columns (`1d`, `1w`, `2w`, `1m`, `ytd`) in holdings table.
+- 3) Evaluate selected-portfolio weighted day change once per-row windows are stable.
+
+### 2026-02-23 - `BATS:` ticker prefix normalization across import + read + seed flows
+- Phase: 0.2
+- Summary: Added ticker normalization so `BATS:`-prefixed symbols (for example `BATS:SOFI`) are handled as plain tickers (`SOFI`) in frontend CSV import parsing, backend import-entry normalization, backend portfolio-view read mapping, and backend seed snapshot write/load paths.
+- Why this approach: Google Sheets formulas can require exchange-prefixed symbols, but backend quotes/portfolio joins expect canonical ticker symbols. Normalizing once prevents duplicate-symbol drift and quote misses.
+- Alternatives considered:
+- 1) Require manual sheet edits to remove exchange prefixes before import.
+- 2) Normalize only in frontend parser and leave backend/seed paths unchanged.
+- Tradeoffs:
+- 1) Prefix handling is intentionally narrow (`BATS:` only) to avoid accidental symbol mutation.
+- 2) Existing DB rows with prefixed symbols are now normalized on read for UI/quotes, but storage remains unchanged unless re-imported.
+- Follow-ups:
+- 1) If new exchange prefixes appear, expand normalization with an explicit allowlist and tests.
+
+### 2026-02-23 - Home quote status strip moved below holdings table
+- Phase: 0.2
+- Summary: Reordered Home layout so the quote status strip (`live/stale/errors` counts and price-refresh state) and price query error panel render below the holdings table instead of above it.
+- Why this approach: It keeps primary workflow focus on holdings data first while still exposing quote health context in the same view.
+- Alternatives considered:
+- 1) Keep status strip above table.
+- 2) Move status strip into a compact footer outside Home content.
+- Tradeoffs:
+- 1) Quote health is one visual step lower, so users see it after table rows.
+- Follow-ups:
+- 1) If needed, add a sticky mini status chip near filters in Phase 0.3.
+
+### 2026-02-23 - Failed-quote retry coordinator on home prices
+- Phase: 0.2
+- Summary: Added a failed-quote retry coordinator that automatically re-requests only error symbols on a short schedule (10s/15s/45s/60s), merges successful retry quotes over base query results, and exposes a manual `Retry failed now` action in the home price status strip.
+- Why this approach: Transient quote/provider failures are common, and forcing full-page refresh loops to recover missing prices hurts workflow. Targeted retries preserve normal 10-minute base refresh while recovering failures quickly with minimal extra API load.
+- Alternatives considered:
+- 1) Keep only the existing 10-minute query interval and rely on manual browser refresh.
+- 2) Refetch all symbols on every retry interval instead of only failed symbols.
+- 3) Move retry orchestration to backend before validating UX impact.
+- Tradeoffs:
+- 1) Frontend retry state adds timer and merge complexity in the query adapter layer.
+- 2) Retry attempts are intentionally capped; unresolved errors still wait for normal refresh afterward.
+- 3) Coordinating base-query updates and retry overlays requires careful reset semantics on ticker changes/new base data.
+- Follow-ups:
+- 1) If needed, move this policy server-side for shared retry limits and centralized observability.
+- 2) Add a visible countdown timer (not just delay text) if users want second-by-second retry feedback.
+
+### 2026-02-23 - Home selector URL-state persistence
+- Phase: 0.2
+- Summary: Replaced in-memory owner/account filter state on home with URL-backed query params (`owners`, `accounts`) and added canonical parsing/serialization helpers so reloads and shared links preserve the same selector scope.
+- Why this approach: URL state is deterministic and shareable, while avoiding localStorage precedence conflicts between browser history and persisted filter defaults.
+- Alternatives considered:
+- 1) Keep selector state in local component memory only.
+- 2) Persist selectors in localStorage and ignore URL.
+- 3) Use both URL and localStorage with precedence rules.
+- Tradeoffs:
+- 1) URL write logic adds parse/sanitize code, including invalid-param fallback behavior.
+- 2) Filter updates use URL replacement navigation, so each small selector change does not create a browser-history step.
+- 3) Query-string normalization now enforces canonical owner/account ordering.
+- Follow-ups:
+- 1) If needed, extend URL state to include table sort keys once sort controls are finalized.

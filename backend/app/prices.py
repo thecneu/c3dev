@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 import os
 import time
 from datetime import UTC, datetime
@@ -13,6 +14,7 @@ from .models import PriceItemResponse
 
 class CacheEntry(TypedDict):
     price: float
+    day_change_percent: float | None
     as_of_iso: str
     fetched_at_epoch: float
 
@@ -45,6 +47,7 @@ class FinnhubPriceService:
             return PriceItemResponse(
                 symbol=symbol,
                 price=cached["price"],
+                dayChangePercent=cached["day_change_percent"],
                 asOfIso=cached["as_of_iso"],
                 source="live",
                 error=None,
@@ -52,13 +55,19 @@ class FinnhubPriceService:
 
         live_result = await self._fetch_live_price(symbol, api_key)
         if live_result.price is not None and live_result.asOfIso is not None:
-            await self._set_cached(symbol, live_result.price, live_result.asOfIso)
+            await self._set_cached(
+                symbol,
+                live_result.price,
+                live_result.asOfIso,
+                live_result.dayChangePercent,
+            )
             return live_result
 
         if cached:
             return PriceItemResponse(
                 symbol=symbol,
                 price=cached["price"],
+                dayChangePercent=cached["day_change_percent"],
                 asOfIso=cached["as_of_iso"],
                 source="stale",
                 error=live_result.error,
@@ -70,10 +79,17 @@ class FinnhubPriceService:
         async with self._cache_lock:
             return self._cache.get(symbol)
 
-    async def _set_cached(self, symbol: str, price: float, as_of_iso: str) -> None:
+    async def _set_cached(
+        self,
+        symbol: str,
+        price: float,
+        as_of_iso: str,
+        day_change_percent: float | None,
+    ) -> None:
         async with self._cache_lock:
             self._cache[symbol] = {
                 "price": price,
+                "day_change_percent": day_change_percent,
                 "as_of_iso": as_of_iso,
                 "fetched_at_epoch": time.time(),
             }
@@ -197,9 +213,11 @@ class FinnhubPriceService:
                 error="Finnhub returned a non-positive price.",
             )
 
+        day_change_percent = _parse_day_change_percent(payload)
         return PriceItemResponse(
             symbol=symbol,
             price=parsed_price,
+            dayChangePercent=day_change_percent,
             asOfIso=_now_iso(),
             source="live",
             error=None,
@@ -220,6 +238,30 @@ def _normalize_symbols(symbols: list[str]) -> list[str]:
 
 def _is_fresh(fetched_at_epoch: float, ttl_seconds: int) -> bool:
     return (time.time() - fetched_at_epoch) < ttl_seconds
+
+
+def _parse_day_change_percent(payload: dict[str, object]) -> float | None:
+    direct_percent = _to_finite_float(payload.get("dp"))
+    if direct_percent is not None:
+        return direct_percent
+
+    current_price = _to_finite_float(payload.get("c"))
+    previous_close = _to_finite_float(payload.get("pc"))
+    if current_price is None or previous_close is None or previous_close <= 0:
+        return None
+
+    return ((current_price - previous_close) / previous_close) * 100
+
+
+def _to_finite_float(raw: object) -> float | None:
+    try:
+        parsed = float(raw)
+    except (TypeError, ValueError):
+        return None
+
+    if not math.isfinite(parsed):
+        return None
+    return parsed
 
 
 def _now_iso() -> str:

@@ -3,22 +3,22 @@ from __future__ import annotations
 import math
 import sqlite3
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Literal
 
 from .db import get_connection
 from .models import (
     AccountType,
-    CashSummaryRowResponse,
     ImportedHoldingRow,
     ImportOwnerRequest,
     ImportPreviewAccountBreakdownResponse,
     ImportPreviewResponse,
     ImportPreviewSummaryResponse,
     OwnerName,
-    PortfolioTableResponse,
-    PortfolioTableRowResponse,
+    PortfolioPositionResponse,
     PortfolioViewResponse,
 )
+from .seed import load_seed_payloads, save_owner_seed, seed_file_exists
 
 PortfolioStorageType = Literal["taxable", "traditional", "roth"]
 
@@ -28,6 +28,9 @@ ACCOUNT_TO_PORTFOLIO_TYPE: dict[AccountType, PortfolioStorageType] = {
     "tax": "taxable",
     "trad": "traditional",
     "roth": "roth",
+}
+PORTFOLIO_TO_ACCOUNT_TYPE: dict[PortfolioStorageType, AccountType] = {
+    portfolio_type: account for account, portfolio_type in ACCOUNT_TO_PORTFOLIO_TYPE.items()
 }
 ACCOUNT_TO_PORTFOLIO_NAME: dict[AccountType, str] = {
     "tax": "Taxable",
@@ -40,25 +43,19 @@ ACCOUNT_TO_PORTFOLIO_NAME: dict[AccountType, str] = {
 class ImportEntry:
     symbol: str
     shares: float
+    cash_dollar: float | None
     reported_value: float
 
 
 @dataclass(slots=True)
 class PortfolioHolding:
     ticker: str
+    ticker_type: str
     shares: float
-    reported_value: float
+    cash_dollar: float | None
 
 
-@dataclass(slots=True)
-class TableRowDraft:
-    ticker: str
-    amount: float | None
-    total_dollar: float
-    is_cash: bool
-
-
-def save_owner_import(payload: ImportOwnerRequest) -> None:
+def save_owner_import(payload: ImportOwnerRequest, *, update_seed: bool = True) -> None:
     with get_connection() as connection:
         owner_id = _ensure_owner(connection, payload.owner)
         portfolio_ids = _ensure_owner_portfolios(connection, owner_id)
@@ -80,21 +77,24 @@ def save_owner_import(payload: ImportOwnerRequest) -> None:
                         portfolio_id,
                         ticker_id,
                         shares,
-                        reported_value,
+                        cash_dollar,
                         target_pct_of_node
                     ) VALUES (?, ?, ?, ?, NULL)
                     ON CONFLICT(portfolio_id, ticker_id)
                     DO UPDATE SET
                         shares = excluded.shares,
-                        reported_value = excluded.reported_value
+                        cash_dollar = excluded.cash_dollar
                     """,
                     (
                         portfolio_ids[account],
                         ticker_id,
                         entry.shares,
-                        entry.reported_value,
+                        entry.cash_dollar,
                     ),
                 )
+
+    if update_seed:
+        save_owner_seed(payload)
 
 
 def fetch_import_preview(payload: ImportOwnerRequest) -> ImportPreviewResponse:
@@ -104,7 +104,7 @@ def fetch_import_preview(payload: ImportOwnerRequest) -> ImportPreviewResponse:
     for account in ACCOUNT_TYPE_ORDER:
         rows = list(import_entries[account].values())
         total_reported_value = sum(row.reported_value for row in rows)
-        cash_total = sum(row.reported_value for row in rows if row.symbol == "CASH")
+        cash_total = sum((row.cash_dollar or 0) for row in rows)
         account_breakdown.append(
             ImportPreviewAccountBreakdownResponse(
                 accountType=account,
@@ -118,7 +118,9 @@ def fetch_import_preview(payload: ImportOwnerRequest) -> ImportPreviewResponse:
     with get_connection() as connection:
         current_rows_by_account = _count_owner_holdings_by_account(connection, payload.owner)
 
-    unique_tickers = {row.ticker.strip().upper() for row in payload.rows if row.ticker.strip()}
+    unique_tickers = {
+        normalized for row in payload.rows if (normalized := _normalize_ticker_symbol(row.ticker))
+    }
     sample_rows = sorted(payload.rows, key=lambda row: row.ticker.upper())[:40]
 
     return ImportPreviewResponse(
@@ -137,7 +139,7 @@ def fetch_import_preview(payload: ImportOwnerRequest) -> ImportPreviewResponse:
 def fetch_portfolio_view() -> PortfolioViewResponse:
     with get_connection() as connection:
         owner_ids = _load_owner_ids(connection)
-        tables: list[PortfolioTableResponse] = []
+        positions: list[PortfolioPositionResponse] = []
 
         for owner in OWNER_ORDER:
             owner_id = owner_ids.get(owner)
@@ -146,20 +148,36 @@ def fetch_portfolio_view() -> PortfolioViewResponse:
             for account in ACCOUNT_TYPE_ORDER:
                 portfolio_id = portfolio_ids.get(ACCOUNT_TO_PORTFOLIO_TYPE[account])
                 holdings = _load_portfolio_holdings(connection, portfolio_id)
-                tables.append(_build_table(owner, account, holdings))
+                positions.extend(_build_positions(owner, account, holdings))
 
-        cash_summary = [
-            CashSummaryRowResponse(
-                owner=table.owner,
-                type=table.type,
-                title=table.title,
-                cashTotalDollar=table.cashTotalDollar,
-                portfolioTotalDollar=table.portfolioTotalDollar,
-            )
-            for table in tables
-        ]
+        return PortfolioViewResponse(positions=positions)
 
-        return PortfolioViewResponse(cashSummary=cash_summary, tables=tables)
+
+def restore_seed_imports_if_empty() -> int:
+    with get_connection() as connection:
+        row = connection.execute("SELECT COUNT(1) AS row_count FROM holdings").fetchone()
+        has_holdings = row is not None and int(row["row_count"]) > 0
+
+    if has_holdings:
+        return 0
+
+    restored_count = 0
+    for payload in load_seed_payloads():
+        save_owner_import(payload, update_seed=False)
+        restored_count += 1
+
+    return restored_count
+
+
+def ensure_seed_snapshot_from_db() -> int:
+    if seed_file_exists():
+        return 0
+
+    payloads = _build_seed_payloads_from_db()
+    for payload in payloads:
+        save_owner_seed(payload)
+
+    return len(payloads)
 
 
 def _ensure_owner(connection: sqlite3.Connection, owner_name: OwnerName) -> int:
@@ -301,13 +319,12 @@ def _load_portfolio_holdings(
         """
         SELECT
             t.symbol AS ticker,
+            t.type AS ticker_type,
             h.shares AS shares,
-            h.reported_value AS reported_value
+            h.cash_dollar AS cash_dollar
         FROM holdings h
         JOIN tickers t ON t.id = h.ticker_id
         WHERE h.portfolio_id = ?
-          AND h.reported_value IS NOT NULL
-          AND h.reported_value > 0
         """,
         (portfolio_id,),
     ).fetchall()
@@ -315,75 +332,170 @@ def _load_portfolio_holdings(
     return [
         PortfolioHolding(
             ticker=str(row["ticker"]),
+            ticker_type=str(row["ticker_type"]),
             shares=float(row["shares"]),
-            reported_value=float(row["reported_value"]),
+            cash_dollar=float(row["cash_dollar"]) if row["cash_dollar"] is not None else None,
         )
         for row in rows
     ]
 
 
-def _build_table(
+def _build_positions(
     owner: OwnerName, account: AccountType, holdings: list[PortfolioHolding]
-) -> PortfolioTableResponse:
-    drafts: list[TableRowDraft] = []
+) -> list[PortfolioPositionResponse]:
+    positions: list[PortfolioPositionResponse] = []
+
     for holding in holdings:
-        is_cash = holding.ticker == "CASH"
-        if not is_cash and holding.shares <= 0:
+        ticker = _normalize_ticker_symbol(holding.ticker)
+        if not ticker:
             continue
 
-        drafts.append(
-            TableRowDraft(
-                ticker=holding.ticker,
-                amount=None if is_cash else holding.shares,
-                total_dollar=holding.reported_value,
-                is_cash=is_cash,
+        is_cash = ticker == "CASH" or holding.ticker_type == "cash"
+
+        if is_cash:
+            cash_dollar = holding.cash_dollar
+            if cash_dollar is None or cash_dollar <= 0:
+                continue
+            positions.append(
+                PortfolioPositionResponse(
+                    owner=owner,
+                    accountType=account,
+                    ticker=ticker,
+                    shares=None,
+                    cashDollar=cash_dollar,
+                    isCash=True,
+                )
+            )
+            continue
+
+        if holding.shares <= 0:
+            continue
+
+        positions.append(
+            PortfolioPositionResponse(
+                owner=owner,
+                accountType=account,
+                ticker=ticker,
+                shares=holding.shares,
+                cashDollar=None,
+                isCash=False,
             )
         )
 
-    portfolio_total = sum(row.total_dollar for row in drafts)
+    positions.sort(key=lambda position: position.ticker)
+    return positions
 
-    drafts.sort(
-        key=lambda row: (
-            0 if row.is_cash else 1,
-            -(row.total_dollar / portfolio_total if portfolio_total > 0 else 0.0),
-            row.ticker,
-        )
-    )
 
-    rows: list[PortfolioTableRowResponse] = []
-    for row in drafts:
-        percent = row.total_dollar / portfolio_total if portfolio_total > 0 else 0.0
-        rows.append(
-            PortfolioTableRowResponse(
-                ticker=row.ticker,
-                amount=row.amount,
-                totalDollar=row.total_dollar,
-                percentOfPortfolio=percent,
-                isCash=row.is_cash,
+def _build_seed_payloads_from_db() -> list[ImportOwnerRequest]:
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                o.name AS owner_name,
+                p.type AS portfolio_type,
+                t.symbol AS ticker_symbol,
+                t.type AS ticker_type,
+                h.shares AS shares,
+                h.cash_dollar AS cash_dollar
+            FROM holdings h
+            JOIN portfolios p ON p.id = h.portfolio_id
+            JOIN owners o ON o.id = p.owner_id
+            JOIN tickers t ON t.id = h.ticker_id
+            """
+        ).fetchall()
+
+    if not rows:
+        return []
+
+    grouped_rows: dict[OwnerName, dict[str, ImportedHoldingRow]] = {
+        owner: {} for owner in OWNER_ORDER
+    }
+
+    for row in rows:
+        owner_name = str(row["owner_name"])
+        if owner_name not in OWNER_ORDER:
+            continue
+        owner = owner_name
+
+        portfolio_type = str(row["portfolio_type"])
+        account_type = _account_type_from_portfolio_type(portfolio_type)
+        if account_type is None:
+            continue
+
+        ticker = _normalize_ticker_symbol(str(row["ticker_symbol"]))
+        if not ticker:
+            continue
+
+        owner_rows = grouped_rows[owner]
+        seed_row = owner_rows.get(ticker)
+        if seed_row is None:
+            seed_row = ImportedHoldingRow(
+                ticker=ticker,
+                taxShares=None,
+                tradShares=None,
+                rothShares=None,
+                taxCash=None,
+                tradCash=None,
+                rothCash=None,
+            )
+            owner_rows[ticker] = seed_row
+
+        is_cash = str(row["ticker_type"]) == "cash" or ticker == "CASH"
+        if is_cash:
+            cash_value = float(row["cash_dollar"]) if row["cash_dollar"] is not None else None
+            if cash_value is not None and cash_value > 0:
+                _assign_row_cash(seed_row, account_type, cash_value)
+            continue
+
+        shares_value = float(row["shares"])
+        if shares_value > 0:
+            _assign_row_shares(seed_row, account_type, shares_value)
+
+    payloads: list[ImportOwnerRequest] = []
+    imported_at_iso = datetime.now(tz=UTC)
+    for owner in OWNER_ORDER:
+        owner_rows = list(grouped_rows[owner].values())
+        if not owner_rows:
+            continue
+
+        payloads.append(
+            ImportOwnerRequest(
+                owner=owner,
+                sourceFileName="seed-backfill",
+                importedAtIso=imported_at_iso,
+                rows=owner_rows,
             )
         )
 
-    cash_total = next((row.totalDollar for row in rows if row.isCash), 0.0)
-    return PortfolioTableResponse(
-        owner=owner,
-        type=account,
-        title=f"{_owner_label(owner)} - {_type_label(account)}",
-        rows=rows,
-        portfolioTotalDollar=portfolio_total,
-        cashTotalDollar=cash_total,
-    )
+    return payloads
 
 
-def _owner_label(owner: OwnerName) -> str:
-    return "Me" if owner == "me" else "Wife"
+def _account_type_from_portfolio_type(
+    portfolio_type: str,
+) -> AccountType | None:
+    if portfolio_type not in PORTFOLIO_TO_ACCOUNT_TYPE:
+        return None
+    return PORTFOLIO_TO_ACCOUNT_TYPE[portfolio_type]
 
 
-def _type_label(account: AccountType) -> str:
+def _assign_row_shares(row: ImportedHoldingRow, account: AccountType, value: float) -> None:
     if account == "tax":
-        return "Tax"
+        row.taxShares = value
+        return
     if account == "trad":
-        return "Trad"
-    return "Roth"
+        row.tradShares = value
+        return
+    row.rothShares = value
+
+
+def _assign_row_cash(row: ImportedHoldingRow, account: AccountType, value: float) -> None:
+    if account == "tax":
+        row.taxCash = value
+        return
+    if account == "trad":
+        row.tradCash = value
+        return
+    row.rothCash = value
 
 
 def _shares_for_account(row: ImportedHoldingRow, account: AccountType) -> float | None:
@@ -416,35 +528,49 @@ def _build_import_entries(
     }
 
     for row in rows:
-        symbol = row.ticker.strip().upper()
+        symbol = _normalize_ticker_symbol(row.ticker)
         if not symbol:
             continue
 
         is_cash = symbol == "CASH"
         for account in ACCOUNT_TYPE_ORDER:
             shares_value = _shares_for_account(row, account)
-            reported_value = _dollar_for_account(row, account)
-            if reported_value is None or reported_value <= 0:
-                continue
-            if not math.isfinite(reported_value):
+            dollar_value = _dollar_for_account(row, account)
+
+            if shares_value is not None and not math.isfinite(shares_value):
+                raise ValueError(f"Non-finite shares for symbol '{symbol}' in account '{account}'.")
+            if dollar_value is not None and not math.isfinite(dollar_value):
                 raise ValueError(
                     f"Non-finite reported value for symbol '{symbol}' in account '{account}'."
                 )
 
-            if not is_cash and (shares_value is None or shares_value <= 0):
-                continue
-            if shares_value is not None and not math.isfinite(shares_value):
-                raise ValueError(f"Non-finite shares for symbol '{symbol}' in account '{account}'.")
+            reported_value = (
+                float(dollar_value) if dollar_value is not None and dollar_value > 0 else 0.0
+            )
+
+            if is_cash:
+                if dollar_value is None or dollar_value <= 0:
+                    continue
+                entry = ImportEntry(
+                    symbol=symbol,
+                    shares=0.0,
+                    cash_dollar=float(dollar_value),
+                    reported_value=reported_value,
+                )
+            else:
+                if shares_value is None or shares_value <= 0:
+                    continue
+                entry = ImportEntry(
+                    symbol=symbol,
+                    shares=float(shares_value),
+                    cash_dollar=None,
+                    reported_value=reported_value,
+                )
 
             if symbol in seen_symbols_by_account[account]:
                 duplicate_symbols_by_account[account].add(symbol)
             seen_symbols_by_account[account].add(symbol)
-
-            by_account[account][symbol] = ImportEntry(
-                symbol=symbol,
-                shares=0.0 if shares_value is None else float(shares_value),
-                reported_value=float(reported_value),
-            )
+            by_account[account][symbol] = entry
 
     duplicate_messages: list[str] = []
     for account in ACCOUNT_TYPE_ORDER:
@@ -465,3 +591,10 @@ def _count_import_entries(
     by_account: dict[AccountType, dict[str, ImportEntry]],
 ) -> int:
     return sum(len(entries) for entries in by_account.values())
+
+
+def _normalize_ticker_symbol(raw: str) -> str:
+    symbol = raw.strip().upper()
+    while symbol.startswith("BATS:"):
+        symbol = symbol.removeprefix("BATS:").strip()
+    return symbol

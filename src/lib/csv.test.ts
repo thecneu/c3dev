@@ -52,4 +52,30 @@ describe('importHoldingsCsv', () => {
       true,
     )
   })
+
+  it('normalizes BATS-prefixed tickers and deduplicates against plain symbols', () => {
+    const csvText = [
+      'ticker,t#,i#,r#,t$,i$,r$',
+      'bats:sofi,10,,,1000,,',
+      'SOFI,4,1,,420,80,',
+    ].join('\n')
+
+    const result = importHoldingsCsv({
+      owner: 'me',
+      fileName: 'holdings.csv',
+      csvText,
+    })
+
+    expect(result.rows).toHaveLength(1)
+    expect(result.rows[0]).toMatchObject({
+      ticker: 'SOFI',
+      taxShares: 4,
+      tradShares: 1,
+      taxCash: 420,
+      tradCash: 80,
+    })
+    expect(result.rowWarnings.some((warning) => warning.includes('duplicate ticker "SOFI"'))).toBe(
+      true,
+    )
+  })
 })
