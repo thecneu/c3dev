@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  type AggregatedTableSort,
   type PortfolioPosition,
   type PriceLookupItem,
   buildAggregatedTableRows,
@@ -161,4 +162,76 @@ describe('buildAggregatedTableRows', () => {
     expect(result.selectedTotalDollar).toBe(10)
     expect(result.rows[0]?.dayChangePercent).toBe(0.5)
   })
+
+  it('sorts by ticker while keeping cash pinned first', () => {
+    const result = buildSortingFixture({
+      key: 'ticker',
+      direction: 'asc',
+    })
+
+    expect(result.rows.map((row) => row.ticker)).toEqual(['CASH', 'AAPL', 'AMZN', 'GOOG', 'MSFT', 'TSLA'])
+  })
+
+  it('sorts by % 1D while keeping cash pinned first', () => {
+    const result = buildSortingFixture({
+      key: 'dayChangePercent',
+      direction: 'desc',
+    })
+
+    expect(result.rows.map((row) => row.ticker)).toEqual(['CASH', 'GOOG', 'AAPL', 'TSLA', 'MSFT', 'AMZN'])
+  })
+
+  it('sorts by total while keeping cash pinned first', () => {
+    const result = buildSortingFixture({
+      key: 'totalDollar',
+      direction: 'desc',
+    })
+
+    expect(result.rows.map((row) => row.ticker)).toEqual(['CASH', 'GOOG', 'AAPL', 'MSFT', 'TSLA', 'AMZN'])
+  })
+
+  it('sorts by percent while keeping cash pinned first', () => {
+    const result = buildSortingFixture({
+      key: 'percentOfSelectedTotal',
+      direction: 'desc',
+    })
+
+    expect(result.rows.map((row) => row.ticker)).toEqual(['CASH', 'GOOG', 'AAPL', 'MSFT', 'TSLA', 'AMZN'])
+  })
+
+  it('supports ascending total sort while keeping cash pinned first', () => {
+    const result = buildSortingFixture({
+      key: 'totalDollar',
+      direction: 'asc',
+    })
+
+    expect(result.rows.map((row) => row.ticker)).toEqual(['CASH', 'AAPL', 'MSFT', 'TSLA', 'GOOG', 'AMZN'])
+  })
 })
+
+function buildSortingFixture(sort: AggregatedTableSort) {
+  const positions: PortfolioPosition[] = [
+    { owner: 'me', accountType: 'tax', ticker: 'AAPL', shares: 5, cashDollar: null, isCash: false },
+    { owner: 'me', accountType: 'tax', ticker: 'MSFT', shares: 2, cashDollar: null, isCash: false },
+    { owner: 'wife', accountType: 'roth', ticker: 'GOOG', shares: 1, cashDollar: null, isCash: false },
+    { owner: 'me', accountType: 'trad', ticker: 'TSLA', shares: 4, cashDollar: null, isCash: false },
+    { owner: 'wife', accountType: 'tax', ticker: 'AMZN', shares: 3, cashDollar: null, isCash: false },
+    { owner: 'me', accountType: 'roth', ticker: 'CASH', shares: null, cashDollar: 500, isCash: true },
+  ]
+
+  const result = buildAggregatedTableRows({
+    positions,
+    selectedOwners: ['me', 'wife'],
+    selectedAccounts: ['tax', 'trad', 'roth'],
+    priceByTicker: {
+      AAPL: { price: 20, source: 'live', dayChangePercent: 1.5 },
+      AMZN: { price: null, source: 'error', dayChangePercent: null },
+      GOOG: { price: 200, source: 'live', dayChangePercent: 4.1 },
+      MSFT: { price: 50, source: 'live', dayChangePercent: -2.3 },
+      TSLA: { price: 25, source: 'live', dayChangePercent: 0.2 },
+    },
+    sort,
+  })
+
+  return result
+}

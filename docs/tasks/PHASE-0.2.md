@@ -37,7 +37,7 @@ Ship the one-table holdings workspace with stable owner summary and API-driven v
 - [x] Persist local backend seed snapshot from successful imports and auto-restore when holdings are empty.
 - [x] Use shared query-key factory + typed adapter hooks for TanStack Query usage.
 - [x] Add `bun run start` script to run frontend + backend dev servers together.
-- [ ] Add sidebar taxonomy breakdown (cash/ETF/stock, core/growth, sector under growth) in Phase 0.3.
+- Unfinished Phase 0.2 carryover tasks moved to `docs/tasks/TEMP-BACKLOG.md` on 2026-02-24.
 
 ## Out of Scope (0.2)
 - Sidebar allocation taxonomy rendering and layout finalization.

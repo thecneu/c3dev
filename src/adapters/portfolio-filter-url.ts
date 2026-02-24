@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { type AccountType, type OwnerId } from '@/lib/model'
+import { type AggregatedTableSort } from '@/lib/portfolio-view'
 import {
   mergePortfolioFilterQuery,
   readPortfolioFilterQuery,
@@ -10,8 +11,10 @@ import {
 interface PortfolioFilterUrlState {
   selectedOwners: OwnerId[]
   selectedAccounts: AccountType[]
+  tableSort: AggregatedTableSort
   setSelectedOwners: (owners: OwnerId[]) => void
   setSelectedAccounts: (accounts: AccountType[]) => void
+  setTableSort: (sort: AggregatedTableSort) => void
 }
 
 export function usePortfolioFilterUrlState(): PortfolioFilterUrlState {
@@ -28,8 +31,9 @@ export function usePortfolioFilterUrlState(): PortfolioFilterUrlState {
       mergePortfolioFilterQuery(location.search, {
         owners: queryState.owners,
         accounts: queryState.accounts,
+        sort: queryState.sort,
       }),
-    [location.search, queryState.accounts, queryState.owners],
+    [location.search, queryState.accounts, queryState.owners, queryState.sort],
   )
 
   useEffect(() => {
@@ -48,6 +52,7 @@ export function usePortfolioFilterUrlState(): PortfolioFilterUrlState {
       const nextSearch = mergePortfolioFilterQuery(location.search, {
         owners,
         accounts: queryState.accounts,
+        sort: queryState.sort,
       })
       if (nextSearch !== location.search) {
         void navigate(
@@ -58,7 +63,7 @@ export function usePortfolioFilterUrlState(): PortfolioFilterUrlState {
         )
       }
     },
-    [location.search, navigate, queryState.accounts],
+    [location.search, navigate, queryState.accounts, queryState.sort],
   )
 
   const setSelectedAccounts = useCallback(
@@ -66,6 +71,7 @@ export function usePortfolioFilterUrlState(): PortfolioFilterUrlState {
       const nextSearch = mergePortfolioFilterQuery(location.search, {
         owners: queryState.owners,
         accounts,
+        sort: queryState.sort,
       })
       if (nextSearch !== location.search) {
         void navigate(
@@ -76,13 +82,34 @@ export function usePortfolioFilterUrlState(): PortfolioFilterUrlState {
         )
       }
     },
-    [location.search, navigate, queryState.owners],
+    [location.search, navigate, queryState.owners, queryState.sort],
+  )
+
+  const setTableSort = useCallback(
+    (sort: AggregatedTableSort) => {
+      const nextSearch = mergePortfolioFilterQuery(location.search, {
+        owners: queryState.owners,
+        accounts: queryState.accounts,
+        sort,
+      })
+      if (nextSearch !== location.search) {
+        void navigate(
+          {
+            search: nextSearch,
+          },
+          { replace: true },
+        )
+      }
+    },
+    [location.search, navigate, queryState.accounts, queryState.owners],
   )
 
   return {
     selectedOwners: queryState.owners,
     selectedAccounts: queryState.accounts,
+    tableSort: queryState.sort,
     setSelectedOwners,
     setSelectedAccounts,
+    setTableSort,
   }
 }

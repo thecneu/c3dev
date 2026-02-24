@@ -51,6 +51,20 @@ export interface AggregatedTableResult {
   selectedTotalDollar: number
 }
 
+export type AggregatedTableSortKey = 'ticker' | 'dayChangePercent' | 'totalDollar' | 'percentOfSelectedTotal'
+
+export type SortDirection = 'asc' | 'desc'
+
+export interface AggregatedTableSort {
+  key: AggregatedTableSortKey
+  direction: SortDirection
+}
+
+export const DEFAULT_AGGREGATED_TABLE_SORT: AggregatedTableSort = {
+  key: 'totalDollar',
+  direction: 'desc',
+}
+
 interface BuildSummaryParams {
   positions: PortfolioPosition[]
   priceByTicker?: Record<string, PriceLookupItem>
@@ -61,6 +75,7 @@ interface BuildTableRowsParams {
   selectedOwners: OwnerId[]
   selectedAccounts: AccountType[]
   priceByTicker?: Record<string, PriceLookupItem>
+  sort?: AggregatedTableSort
 }
 
 interface PositionDraft {
@@ -154,6 +169,7 @@ export function buildAggregatedTableRows({
   selectedOwners,
   selectedAccounts,
   priceByTicker,
+  sort = DEFAULT_AGGREGATED_TABLE_SORT,
 }: BuildTableRowsParams): AggregatedTableResult {
   const selectedOwnersSet = new Set(selectedOwners)
   const selectedAccountsSet = new Set(selectedAccounts)
@@ -229,22 +245,7 @@ export function buildAggregatedTableRows({
     }
   })
 
-  rowsWithPercent.sort((left, right) => {
-    if (left.isCash && !right.isCash) {
-      return -1
-    }
-    if (!left.isCash && right.isCash) {
-      return 1
-    }
-
-    const leftValue = left.totalDollar ?? -1
-    const rightValue = right.totalDollar ?? -1
-    if (rightValue !== leftValue) {
-      return rightValue - leftValue
-    }
-
-    return left.ticker.localeCompare(right.ticker)
-  })
+  rowsWithPercent.sort((left, right) => compareAggregatedTableRows(left, right, sort))
 
   return {
     rows: rowsWithPercent,
@@ -318,6 +319,88 @@ function resolvePositionDollarValue(
 
 function normalizePositiveNumber(value: number | null): number | null {
   if (value === null || !Number.isFinite(value) || value <= 0) {
+    return null
+  }
+  return value
+}
+
+function compareAggregatedTableRows(
+  left: AggregatedTableRow,
+  right: AggregatedTableRow,
+  sort: AggregatedTableSort,
+): number {
+  const cashPriority = compareCashPinnedRows(left, right)
+  if (cashPriority !== 0) {
+    return cashPriority
+  }
+
+  if (sort.key === 'ticker') {
+    const tickerOrder = left.ticker.localeCompare(right.ticker)
+    if (tickerOrder !== 0) {
+      return sort.direction === 'asc' ? tickerOrder : -tickerOrder
+    }
+    return 0
+  }
+
+  const valueOrder = compareNullableNumbers(
+    resolveSortableValue(left, sort.key),
+    resolveSortableValue(right, sort.key),
+    sort.direction,
+  )
+  if (valueOrder !== 0) {
+    return valueOrder
+  }
+
+  return left.ticker.localeCompare(right.ticker)
+}
+
+function compareCashPinnedRows(left: AggregatedTableRow, right: AggregatedTableRow): number {
+  if (left.isCash === right.isCash) {
+    return 0
+  }
+  return left.isCash ? -1 : 1
+}
+
+function compareNullableNumbers(
+  left: number | null,
+  right: number | null,
+  direction: SortDirection,
+): number {
+  if (left === null && right === null) {
+    return 0
+  }
+  if (left === null) {
+    return 1
+  }
+  if (right === null) {
+    return -1
+  }
+  if (left === right) {
+    return 0
+  }
+  return direction === 'asc' ? left - right : right - left
+}
+
+function resolveSortableValue(
+  row: AggregatedTableRow,
+  key: Exclude<AggregatedTableSortKey, 'ticker'>,
+): number | null {
+  if (key === 'percentOfSelectedTotal') {
+    if (row.totalDollar === null) {
+      return null
+    }
+    return normalizeSortableNumber(row.percentOfSelectedTotal)
+  }
+
+  if (key === 'dayChangePercent') {
+    return normalizeSortableNumber(row.dayChangePercent)
+  }
+
+  return normalizeSortableNumber(row.totalDollar)
+}
+
+function normalizeSortableNumber(value: number | null): number | null {
+  if (value === null || !Number.isFinite(value)) {
     return null
   }
   return value

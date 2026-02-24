@@ -9,29 +9,41 @@ import {
 describe('url portfolio filters', () => {
   it('falls back to all owners and accounts when params are missing', () => {
     expect(readPortfolioFilterQuery('')).toEqual({
-      owners: ['me', 'wife'],
+      owners: ['me'],
       accounts: ['tax', 'trad', 'roth'],
+      sort: { key: 'totalDollar', direction: 'desc' },
     })
   })
 
   it('parses valid comma-separated filters and canonicalizes ordering', () => {
-    expect(readPortfolioFilterQuery('?owners=wife,me&accounts=roth,tax')).toEqual({
+    expect(readPortfolioFilterQuery('?owners=wife,me&accounts=roth,tax&sort=ticker&direction=asc')).toEqual({
       owners: ['me', 'wife'],
       accounts: ['tax', 'roth'],
+      sort: { key: 'ticker', direction: 'asc' },
     })
   })
 
-  it('keeps valid values and defaults only invalid-empty dimensions', () => {
-    expect(readPortfolioFilterQuery('?owners=wife,unknown&accounts=bad')).toEqual({
+  it('keeps valid values and defaults only invalid-empty dimensions, with owner defaulting to me', () => {
+    expect(readPortfolioFilterQuery('?owners=wife,unknown&accounts=bad&sort=invalid&direction=up')).toEqual({
       owners: ['wife'],
       accounts: ['tax', 'trad', 'roth'],
+      sort: { key: 'totalDollar', direction: 'desc' },
+    })
+
+    expect(readPortfolioFilterQuery('?owners=unknown&accounts=bad&sort=invalid&direction=up')).toEqual({
+      owners: ['me'],
+      accounts: ['tax', 'trad', 'roth'],
+      sort: { key: 'totalDollar', direction: 'desc' },
     })
   })
 
   it('handles repeated params and empty values safely', () => {
-    expect(readPortfolioFilterQuery('?owners=&owners=wife&accounts=tax&accounts=,roth')).toEqual({
+    expect(
+      readPortfolioFilterQuery('?owners=&owners=wife&accounts=tax&accounts=,roth&sort=day&sort=ticker'),
+    ).toEqual({
       owners: ['wife'],
       accounts: ['tax', 'roth'],
+      sort: { key: 'ticker', direction: 'asc' },
     })
   })
 
@@ -40,16 +52,28 @@ describe('url portfolio filters', () => {
       writePortfolioFilterQuery({
         owners: ['wife', 'me'],
         accounts: ['roth', 'tax'],
+        sort: { key: 'dayChangePercent', direction: 'desc' },
       }),
-    ).toBe('owners=me,wife&accounts=tax,roth')
+    ).toBe('owners=me,wife&accounts=tax,roth&sort=day&direction=desc')
+  })
+
+  it('writes me as default owner when owner selection is empty', () => {
+    expect(
+      writePortfolioFilterQuery({
+        owners: [],
+        accounts: ['tax', 'trad', 'roth'],
+        sort: { key: 'totalDollar', direction: 'desc' },
+      }),
+    ).toBe('owners=me&accounts=tax,trad,roth&sort=total&direction=desc')
   })
 
   it('merges filter params while preserving unrelated query params', () => {
     expect(
-      mergePortfolioFilterQuery('?view=compact&owners=wife&accounts=roth&theme=ocean', {
+      mergePortfolioFilterQuery('?view=compact&owners=wife&accounts=roth&sort=ticker&theme=ocean', {
         owners: ['me'],
         accounts: ['tax', 'trad'],
+        sort: { key: 'percentOfSelectedTotal', direction: 'desc' },
       }),
-    ).toBe('?view=compact&theme=ocean&owners=me&accounts=tax,trad')
+    ).toBe('?view=compact&theme=ocean&owners=me&accounts=tax,trad&sort=percent&direction=desc')
   })
 })

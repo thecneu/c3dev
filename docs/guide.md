@@ -401,3 +401,58 @@ This file is a running tutorial log that explains implementation decisions, not 
 - 3) Query-string normalization now enforces canonical owner/account ordering.
 - Follow-ups:
 - 1) If needed, extend URL state to include table sort keys once sort controls are finalized.
+
+### 2026-02-24 - Temporary unfinished-task consolidation before phase-board rewrite
+- Phase: process
+- Summary: Consolidated unfinished near-term tasks from `docs/tasks/PHASE-0.md`, `docs/tasks/PHASE-0.2.md`, `docs/tasks/PHASE-1.md`, and Phase 0/1 roadmap milestones into `docs/tasks/TEMP-BACKLOG.md`. Historical phase boards now keep completed entries only.
+- Why this approach: Existing task boards mixed historical done work with stale/superseded open items from pre-pivot planning, which made active scope unclear. A temporary consolidated backlog creates one place to triage before rewriting minor-version boards.
+- Alternatives considered:
+- 1) Keep unfinished items in each phase board and only annotate them.
+- 2) Rewrite all phase-version boards immediately in one pass.
+- Tradeoffs:
+- 1) Temporary backlog introduces an extra file to maintain until the phase-board rewrite is complete.
+- 2) Some legacy items are intentionally parked in a `Needs Triage` section pending explicit close/rescope decisions.
+- Follow-ups:
+- 1) Rewrite phase-version task boards with smaller scoped minor versions after triage.
+- 2) Close or relabel legacy tasks that no longer match post-Phase-1 architecture.
+
+### 2026-02-24 - Holdings sort controls with cash pinned across sort modes
+- Phase: 0.3
+- Summary: Added interactive holdings sort controls for `Ticker`, `% 1D`, `Total $`, and `% of selected total`; wired sort state from `HomePage` into `buildAggregatedTableRows`; and enforced `CASH` pinning at the top independent of active sort key or direction.
+- Why this approach: The comparator policy lives in `src/lib/portfolio-view.ts` so sorting behavior is deterministic and testable, while `HoldingsTable` stays responsible only for rendering controls and emitting sort intents.
+- Alternatives considered:
+- 1) Sort inside the table component only.
+- 2) Introduce full TanStack Table sorting in this slice.
+- Tradeoffs:
+- 1) Sorting is currently single-column (no multi-sort stack yet).
+- 2) Sort selection is in local page state, so refresh/share does not yet preserve sort preference.
+- Follow-ups:
+- 1) Persist sort state in URL query params alongside owner/account filters.
+- 2) Extend sort controls to additional momentum windows once `1w`, `2w`, `1m`, and `ytd` fields are available.
+
+### 2026-02-24 - URL-persisted holdings sort state
+- Phase: 0.3
+- Summary: Extended home URL state handling to include table sorting, adding canonical `sort`/`direction` query params and wiring `HomePage` to source sort state from URL instead of local component state.
+- Why this approach: It aligns sort behavior with existing owner/account URL persistence so refresh and shared links reopen the exact same filtered and sorted view.
+- Alternatives considered:
+- 1) Keep sort in local page state only.
+- 2) Store sort preference in localStorage independent of URL.
+- Tradeoffs:
+- 1) URL parsing/writing logic is more complex because sort keys are normalized through token mapping.
+- 2) Query strings are slightly longer, but state is explicit and shareable.
+- Follow-ups:
+- 1) If needed, map sort headers to compact symbols for shorter URLs.
+- 2) Consider adding an explicit "reset view" action that clears owners/accounts/sort to defaults.
+
+### 2026-02-24 - Default owner filter fallback to `me`
+- Phase: 0.3
+- Summary: Updated URL filter sanitization so home defaults owner selection to `me` (instead of all owners) when `owners` query params are missing or invalid.
+- Why this approach: It matches the intended personal-first startup behavior and avoids unexpectedly loading combined-owner scope on fresh visits or malformed links.
+- Alternatives considered:
+- 1) Keep all-owners as the default fallback.
+- 2) Persist last-used owner in localStorage.
+- Tradeoffs:
+- 1) Fresh links without owner params now open a narrower view by default.
+- 2) Users who prefer all-owners view need either explicit URL owners or a one-click filter update.
+- Follow-ups:
+- 1) If needed, add a quick `All Owners` preset action near filters.

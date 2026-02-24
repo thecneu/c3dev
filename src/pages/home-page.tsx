@@ -10,7 +10,11 @@ import { PortfolioLoadingSkeleton } from '@/components/portfolio-loading-skeleto
 import { QueryError } from '@/components/query-error/query-error'
 import { Button } from '@/components/ui/button'
 import { GearIcon } from '@/components/ui/gear-icon'
-import { type PortfolioPosition, buildAggregatedTableRows, buildOwnerSummary } from '@/lib/portfolio-view'
+import {
+  type PortfolioPosition,
+  buildAggregatedTableRows,
+  buildOwnerSummary,
+} from '@/lib/portfolio-view'
 
 const EMPTY_POSITIONS: PortfolioPosition[] = []
 
@@ -18,8 +22,10 @@ export function HomePage() {
   const {
     selectedOwners,
     selectedAccounts,
+    tableSort,
     setSelectedOwners,
     setSelectedAccounts,
+    setTableSort,
   } = usePortfolioFilterUrlState()
 
   const portfolioViewQuery = usePortfolioViewQuery()
@@ -54,8 +60,9 @@ export function HomePage() {
         selectedOwners,
         selectedAccounts,
         priceByTicker: failedPriceRetry.prices,
+        sort: tableSort,
       }),
-    [failedPriceRetry.prices, positions, selectedAccounts, selectedOwners],
+    [failedPriceRetry.prices, positions, selectedAccounts, selectedOwners, tableSort],
   )
 
   const priceStats = useMemo(() => {
@@ -149,8 +156,10 @@ export function HomePage() {
           />
 
           <HoldingsTable
+            onSortChange={setTableSort}
             rows={tableRowsResult.rows}
             selectedTotalDollar={tableRowsResult.selectedTotalDollar}
+            sort={tableSort}
           />
 
           {tickers.length > 0 ? (

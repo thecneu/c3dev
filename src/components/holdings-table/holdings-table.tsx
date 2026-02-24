@@ -1,8 +1,18 @@
-import { type AggregatedTableRow } from '@/lib/portfolio-view'
+import { useCallback } from 'react'
+
+import {
+  type AggregatedTableRow,
+  type AggregatedTableSort,
+  type AggregatedTableSortKey,
+} from '@/lib/portfolio-view'
+
+import { Button } from '@/components/ui/button'
 
 interface HoldingsTableProps {
   rows: AggregatedTableRow[]
   selectedTotalDollar: number
+  sort: AggregatedTableSort
+  onSortChange: (sort: AggregatedTableSort) => void
 }
 
 const MONEY_FORMATTER = new Intl.NumberFormat('en-US', {
@@ -15,7 +25,7 @@ const AMOUNT_FORMATTER = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 4,
 })
 
-export function HoldingsTable({ rows, selectedTotalDollar }: HoldingsTableProps) {
+export function HoldingsTable({ rows, selectedTotalDollar, sort, onSortChange }: HoldingsTableProps) {
   return (
     <section className='space-y-2 rounded-md border border-border p-3'>
       <div className='flex items-center justify-between gap-3'>
@@ -32,12 +42,36 @@ export function HoldingsTable({ rows, selectedTotalDollar }: HoldingsTableProps)
           <table className='w-full border-collapse text-sm'>
             <thead>
               <tr className='bg-muted/40'>
-                <th className='px-2 py-1.5 text-left'>Ticker</th>
+                <SortHeader
+                  align='left'
+                  currentSort={sort}
+                  label='Ticker'
+                  onSortChange={onSortChange}
+                  sortKey='ticker'
+                />
                 <th className='px-2 py-1.5 text-right'>Qty</th>
                 <th className='px-2 py-1.5 text-right'>Price</th>
-                <th className='px-2 py-1.5 text-right'>% 1D</th>
-                <th className='px-2 py-1.5 text-right'>Total $</th>
-                <th className='px-2 py-1.5 text-right'>% of selected total</th>
+                <SortHeader
+                  align='right'
+                  currentSort={sort}
+                  label='% 1D'
+                  onSortChange={onSortChange}
+                  sortKey='dayChangePercent'
+                />
+                <SortHeader
+                  align='right'
+                  currentSort={sort}
+                  label='Total $'
+                  onSortChange={onSortChange}
+                  sortKey='totalDollar'
+                />
+                <SortHeader
+                  align='right'
+                  currentSort={sort}
+                  label='% of selected total'
+                  onSortChange={onSortChange}
+                  sortKey='percentOfSelectedTotal'
+                />
               </tr>
             </thead>
             <tbody>
@@ -57,6 +91,53 @@ export function HoldingsTable({ rows, selectedTotalDollar }: HoldingsTableProps)
       )}
     </section>
   )
+}
+
+interface SortHeaderProps {
+  align: 'left' | 'right'
+  currentSort: AggregatedTableSort
+  label: string
+  onSortChange: (sort: AggregatedTableSort) => void
+  sortKey: AggregatedTableSortKey
+}
+
+function SortHeader({ align, currentSort, label, onSortChange, sortKey }: SortHeaderProps) {
+  const isActive = currentSort.key === sortKey
+  const indicator = isActive ? (currentSort.direction === 'asc' ? ' ^' : ' v') : ''
+  const nextSort = buildNextSort(currentSort, sortKey)
+  const handleSortClick = useCallback(() => {
+    onSortChange(nextSort)
+  }, [nextSort, onSortChange])
+
+  return (
+    <th className={`px-2 py-1.5 ${align === 'right' ? 'text-right' : 'text-left'}`}>
+      <Button
+        aria-label={`Sort by ${label}`}
+        className={`h-auto px-0 py-0 font-semibold ${align === 'right' ? 'justify-end' : 'justify-start'}`}
+        onClick={handleSortClick}
+        size='sm'
+        type='button'
+        variant='ghost'
+      >
+        {label}
+        {indicator}
+      </Button>
+    </th>
+  )
+}
+
+function buildNextSort(currentSort: AggregatedTableSort, sortKey: AggregatedTableSortKey): AggregatedTableSort {
+  if (currentSort.key === sortKey) {
+    return {
+      key: sortKey,
+      direction: currentSort.direction === 'asc' ? 'desc' : 'asc',
+    }
+  }
+
+  return {
+    key: sortKey,
+    direction: sortKey === 'ticker' ? 'asc' : 'desc',
+  }
 }
 
 function formatQuantity(row: AggregatedTableRow): string {
