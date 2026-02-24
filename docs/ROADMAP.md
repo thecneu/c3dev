@@ -6,20 +6,20 @@ Single portfolio operating system across owners and account types, with clear al
 
 ## Documentation Sources
 
-- Active phase execution board: `docs/tasks/PHASE-0.5.md`
+- Active phase execution board: `docs/tasks/PHASE-0.6.md`
 - Future parking lot: `docs/future.md`
 - Completed phase archive: `docs/PHASELOG.md`
 - Implementation rationale/tutorial log: `docs/guide.md`
 
-## Current Phase Theme (0.5)
+## Current Phase Theme (0.6)
 
-Begin Phase 0.5 with individual ticker targets as the next product slice, starting with a scoped v1 definition.
+Begin Phase 0.6 by converting target-aware holdings context into a first actionable DCA recommendation workflow.
 
-### 0.5 Progress Snapshot
+### 0.6 Progress Snapshot
 
 - Phase 0.4 shipped: per owner/account `cash/core/growth` targets with implied-target portfolio view.
-- Phase 0.5 board initialized for individual ticker-target planning and first implementation slice.
-- Shipped Phase 0.5 v1 ticker targets: account-column grouped editing with canonical `% of account` persistence and row/group save flows.
+- Phase 0.5 shipped: individual ticker targets with account-column grouped editing and canonical `% of account` persistence.
+- Phase 0.6 board initialized to scope recommendation-layer ranking and explainability on top of current holdings/targets context.
 
 ## Future Direction
 

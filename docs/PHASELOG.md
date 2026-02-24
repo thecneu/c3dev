@@ -58,6 +58,18 @@ Only one active phase board should exist in `docs/tasks/` at any time.
 - `src/components` reorganization into domain folders (`portfolio`, `tagging`, `import`, `design`), with feature helpers moved into `helpers/`.
 - Carryover / Deferred: individual ticker targets moved to Phase 0.5 planning.
 
+## Phase 0.5
+
+- Closed: 2026-02-24
+- Objective: Prepare and ship v1 individual ticker targets without breaking the existing owner/account slice target workflow.
+- Delivered:
+- Initialized Phase 0.5 board and roadmap handoff from 0.4.
+- Finalized v1 product rules for individual ticker targets (single-owner editing, held-only scope, account-column grouping, row+group saves, and soft over-allocation warnings).
+- Added backend data contract/persistence and API endpoints for ticker-level targets (`GET /api/ticker-targets/{owner}`, per-row upsert, and batch upsert).
+- Added frontend typed adapters/query keys/hooks and grouped account editing UI across `Tax`/`IRA`/`Roth`.
+- Added tests for ticker-target validation/persistence/conversion and helper safety.
+- Carryover / Deferred: DCA recommendation scoring/explainability layer and broader decision workflow are deferred to Phase 0.6.
+
 ## Phase 1
 
 - Closed: 2026-02-24
