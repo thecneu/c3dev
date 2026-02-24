@@ -41,6 +41,23 @@ Only one active phase board should exist in `docs/tasks/` at any time.
 - Strategy/editing quality polish: default unclassified non-cash strategy to `growth`, keep unsaved row order stable while editing, and sort `core` rows by `ETF` then `stock`, then theme, then ticker.
 - Carryover / Deferred: broader multi-window momentum context and DCA candidate scoring remain future-phase work.
 
+## Phase 0.4
+
+- Closed: 2026-02-24
+- Objective: Ship v1 portfolio target configuration and visualization:
+- Set per owner/account targets for `cash/core/growth` in Tagging.
+- Show implied targets in Portfolio for multi-owner/multi-account selections.
+- Keep defaults unset (no automatic baseline target generation yet).
+- Delivered:
+- Target data contract (`cash/core/growth` percentages summing to 100%) and persistence model per owner/account slice.
+- Backend table + API endpoints to read/update portfolio targets with strict validation.
+- Frontend API/query/mutation integration for target data with shared query keys.
+- Tagging targets editor workflow and tabbed `Targets` + `Tagging + Import` layout.
+- Portfolio implied-target summary showing actual vs target in both `$` and `%`, with missing-target coverage state.
+- Tests for implied-target math and backend target persistence/validation.
+- `src/components` reorganization into domain folders (`portfolio`, `tagging`, `import`, `design`), with feature helpers moved into `helpers/`.
+- Carryover / Deferred: individual ticker targets moved to Phase 0.5 planning.
+
 ## Phase 1
 
 - Closed: 2026-02-24
