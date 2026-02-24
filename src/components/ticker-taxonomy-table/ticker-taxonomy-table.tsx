@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
-
 import { type UpdateTickerTaxonomyPayload } from '@/adapters/backend-api'
+import { compareTickerRowsByStrategyThemeTicker } from '@/lib/ticker-taxonomy-sort'
 import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
-
 import { TickerTaxonomyRow } from '@/components/ticker-taxonomy-table/ticker-taxonomy-row'
+import { Button } from '@/components/ui/button'
 
 interface TickerTaxonomyTableProps {
   rows: TickerTaxonomyItem[]
@@ -20,11 +20,8 @@ export function TickerTaxonomyTable({
 }: TickerTaxonomyTableProps) {
   const [draftsByTicker, setDraftsByTicker] = useState<Record<string, UpdateTickerTaxonomyPayload>>({})
   const [errorByTicker, setErrorByTicker] = useState<Record<string, string>>({})
-
-  const normalizedRows = useMemo(
-    () => [...rows].sort((left, right) => left.ticker.localeCompare(right.ticker)),
-    [rows],
-  )
+  const [isSavingAll, setIsSavingAll] = useState(false)
+  const visibleRows = useMemo(() => rows.filter((row) => !row.isCash), [rows])
   const themeById = useMemo(() => {
     const map: Record<number, ThemeOption> = {}
     for (const theme of themes) {
@@ -32,6 +29,14 @@ export function TickerTaxonomyTable({
     }
     return map
   }, [themes])
+  const normalizedRows = useMemo(
+    () => [...visibleRows].sort((left, right) => {
+      const leftPayload = toPayload(left)
+      const rightPayload = toPayload(right)
+      return compareTickerRowsByStrategyThemeTicker(left, leftPayload, right, rightPayload, themeById)
+    }),
+    [themeById, visibleRows],
+  )
 
   const handleFieldChange = useCallback((
     ticker: string,
@@ -49,18 +54,21 @@ export function TickerTaxonomyTable({
     })
     setErrorByTicker((current) => ({ ...current, [ticker]: '' }))
   }, [])
-
   const handleAssetTypeChange = useCallback(
     (row: TickerTaxonomyItem, draft: UpdateTickerTaxonomyPayload, value: string) => {
       handleFieldChange(row.ticker, row, {
         assetType: value === '' ? null : (value as 'stock' | 'etf'),
-        strategyBucket: value === '' ? null : draft.strategyBucket,
+        strategyBucket:
+          value === ''
+            ? null
+            : draft.strategyBucket === null
+              ? 'growth'
+              : draft.strategyBucket,
         themeId: value === '' ? null : draft.themeId,
       })
     },
     [handleFieldChange],
   )
-
   const handleStrategyBucketChange = useCallback(
     (row: TickerTaxonomyItem, draft: UpdateTickerTaxonomyPayload, value: string) => {
       handleFieldChange(row.ticker, row, {
@@ -70,7 +78,6 @@ export function TickerTaxonomyTable({
     },
     [handleFieldChange],
   )
-
   const handleThemeChange = useCallback(
     (row: TickerTaxonomyItem, value: string) => {
       handleFieldChange(row.ticker, row, {
@@ -79,7 +86,6 @@ export function TickerTaxonomyTable({
     },
     [handleFieldChange],
   )
-
   const handleSave = useCallback(async (row: TickerTaxonomyItem): Promise<void> => {
     const payload = draftsByTicker[row.ticker] ?? toPayload(row)
     const validationError = validatePayload(row, payload, themeById)
@@ -90,7 +96,53 @@ export function TickerTaxonomyTable({
 
     await onSave(row.ticker, payload)
   }, [draftsByTicker, onSave, themeById])
+  const changedRows = useMemo(
+    () => normalizedRows.flatMap((row) => {
+      const payload = draftsByTicker[row.ticker] ?? toPayload(row)
+      if (!isPayloadChanged(payload, row)) {
+        return []
+      }
+      return [{ row, payload }]
+    }),
+    [draftsByTicker, normalizedRows],
+  )
+  const handleSaveAll = useCallback(async (): Promise<void> => {
+    if (isSavingAll || pendingTicker !== null || changedRows.length === 0) {
+      return
+    }
 
+    const nextErrors: Record<string, string> = {}
+    for (const changed of changedRows) {
+      const validationError = validatePayload(changed.row, changed.payload, themeById)
+      if (validationError) {
+        nextErrors[changed.row.ticker] = validationError
+      }
+    }
+
+    setErrorByTicker((current) => {
+      const next = { ...current }
+      for (const changed of changedRows) {
+        next[changed.row.ticker] = nextErrors[changed.row.ticker] ?? ''
+      }
+      return next
+    })
+
+    if (Object.keys(nextErrors).length > 0) {
+      return
+    }
+
+    setIsSavingAll(true)
+    try {
+      await changedRows.reduce<Promise<void>>((chain, changed) => {
+        return chain.then(() => onSave(changed.row.ticker, changed.payload))
+      }, Promise.resolve())
+    } finally {
+      setIsSavingAll(false)
+    }
+  }, [changedRows, isSavingAll, onSave, pendingTicker, themeById])
+  const handleSaveAllClick = useCallback(() => {
+    void handleSaveAll()
+  }, [handleSaveAll])
   if (normalizedRows.length === 0) {
     return (
       <section className='rounded-md border border-border p-3'>
@@ -102,7 +154,18 @@ export function TickerTaxonomyTable({
 
   return (
     <section className='space-y-2 rounded-md border border-border p-3'>
-      <h2 className='text-sm font-semibold'>Ticker Taxonomy</h2>
+      <div className='flex items-center justify-between gap-2'>
+        <h2 className='text-sm font-semibold'>Ticker Taxonomy</h2>
+        <Button
+          disabled={changedRows.length === 0 || isSavingAll || pendingTicker !== null}
+          onClick={handleSaveAllClick}
+          size='sm'
+          type='button'
+          variant='outline'
+        >
+          {isSavingAll ? 'Saving all...' : changedRows.length > 0 ? `Save All (${changedRows.length})` : 'Save All'}
+        </Button>
+      </div>
       <div className='overflow-x-auto'>
         <table className='w-full border-collapse text-sm'>
           <thead>
@@ -117,7 +180,7 @@ export function TickerTaxonomyTable({
           <tbody>
             {normalizedRows.map((row) => {
               const draft = draftsByTicker[row.ticker] ?? toPayload(row)
-              const isSaving = pendingTicker === row.ticker
+              const isSavingRow = pendingTicker === row.ticker
               const allowedThemes = getAllowedThemes(draft, themes)
               const hasChanged = isPayloadChanged(draft, row)
               const errorText = errorByTicker[row.ticker] ?? ''
@@ -129,7 +192,8 @@ export function TickerTaxonomyTable({
                   draft={draft}
                   errorText={errorText}
                   hasChanged={hasChanged}
-                  isSaving={isSaving}
+                  isDisabled={isSavingAll || isSavingRow}
+                  isSavingRow={isSavingRow}
                   onAssetTypeChange={handleAssetTypeChange}
                   onSave={handleSave}
                   onStrategyBucketChange={handleStrategyBucketChange}

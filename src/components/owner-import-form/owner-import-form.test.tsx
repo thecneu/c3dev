@@ -44,4 +44,26 @@ describe('OwnerImportForm', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
     expect(screen.getByText('Preview ready for Me. Confirm to replace holdings.')).toBeInTheDocument()
   })
+
+  it('uses full-width layout for consistent tagging-page card width', () => {
+    render(
+      <OwnerImportForm
+        hasPreview={false}
+        isConfirming={false}
+        isPreviewing={false}
+        onCancelPreview={vi.fn()}
+        onConfirmImport={vi.fn()}
+        onPreview={vi.fn()}
+        previewOwner={null}
+      />,
+    )
+
+    const form = screen.getByText('Import CSV').closest('form')
+    if (!form) {
+      throw new Error('Expected OwnerImportForm root form to exist.')
+    }
+
+    expect(form).toHaveClass('w-full')
+    expect(form.className).not.toContain('sm:max-w-xl')
+  })
 })

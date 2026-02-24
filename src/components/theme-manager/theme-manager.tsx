@@ -102,9 +102,8 @@ export function ThemeManager({
         <table className='w-full border-collapse text-sm'>
           <thead>
             <tr className='bg-muted/40'>
-              <th className='px-2 py-1.5 text-left'>Theme</th>
-              <th className='px-2 py-1.5 text-left'>Type</th>
-              <th className='px-2 py-1.5 text-right'>Actions</th>
+              <th className='w-full px-2 py-1.5 text-left'>Theme</th>
+              <th className='w-0 px-2 py-1.5 text-right whitespace-nowrap'>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -176,15 +175,14 @@ function ThemeRow({
 
   return (
     <tr className='border-t border-border'>
-      <td className='px-2 py-1.5'>
+      <td className='w-full px-2 py-1.5'>
         <Input
           disabled={isSystemTheme || isRenaming || isDeleting}
           onChange={handleRenameInputChange}
           value={renameValue}
         />
       </td>
-      <td className='px-2 py-1.5 text-muted-foreground'>{isSystemTheme ? 'system' : 'custom'}</td>
-      <td className='px-2 py-1.5 text-right'>
+      <td className='w-0 px-2 py-1.5 text-right whitespace-nowrap'>
         <div className='flex justify-end gap-2'>
           <Button
             disabled={isSystemTheme || isRenaming || isDeleting || renameValue.trim() === theme.name}

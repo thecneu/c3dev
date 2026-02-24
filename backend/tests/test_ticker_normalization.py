@@ -8,17 +8,21 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.models import ImportedHoldingRow, ImportOwnerRequest
-from app.repository import PortfolioHolding, _build_positions, _normalize_ticker_symbol
+from app.repository import PortfolioHolding, _build_positions
 from app.seed import save_owner_seed
+from app.ticker_symbol import normalize_ticker_symbol
 
 
 class NormalizeTickerSymbolTests(unittest.TestCase):
-    def test_strips_bats_prefix_case_insensitive(self) -> None:
-        self.assertEqual(_normalize_ticker_symbol("bats:sofi"), "SOFI")
-        self.assertEqual(_normalize_ticker_symbol("BATS:VTI"), "VTI")
+    def test_strips_exchange_prefix_case_insensitive(self) -> None:
+        self.assertEqual(normalize_ticker_symbol("nysearca:sofi"), "SOFI")
+        self.assertEqual(normalize_ticker_symbol("NASDAQ:VTI"), "VTI")
+
+    def test_strips_multiple_exchange_prefixes(self) -> None:
+        self.assertEqual(normalize_ticker_symbol("nysearca:nasdaq:sofi"), "SOFI")
 
     def test_keeps_non_prefixed_symbols(self) -> None:
-        self.assertEqual(_normalize_ticker_symbol("aapl"), "AAPL")
+        self.assertEqual(normalize_ticker_symbol("aapl"), "AAPL")
 
 
 class SeedNormalizationTests(unittest.TestCase):
@@ -29,7 +33,7 @@ class SeedNormalizationTests(unittest.TestCase):
             importedAtIso=datetime.now(tz=UTC),
             rows=[
                 ImportedHoldingRow(
-                    ticker="bats:sofi",
+                    ticker="nysearca:sofi",
                     taxShares=1,
                     tradShares=None,
                     rothShares=None,
@@ -57,7 +61,7 @@ class PortfolioViewNormalizationTests(unittest.TestCase):
             account="tax",
             holdings=[
                 PortfolioHolding(
-                    ticker="BATS:SOFI",
+                    ticker="NYSEARCA:SOFI",
                     ticker_type="stock",
                     shares=10,
                     cash_dollar=None,

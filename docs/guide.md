@@ -265,16 +265,16 @@ This file is a running tutorial log that explains implementation decisions, not 
 
 ### 2026-02-22 - Task board policy: phase-version file per release
 - Phase: process
-- Summary: Standardized task tracking so every phase version (major or minor) gets its own board file (for example `docs/tasks/PHASE-0.2.md`, `docs/tasks/PHASE-1.1.md`).
-- Why this approach: It keeps scope/history clean and prevents minor-phase work from being mixed into broader phase docs.
+- Summary: Standardized task tracking around phase-version boards; this was later superseded by the single-active-phase-file + `PHASELOG.md` model.
+- Why this approach: At the time, per-version boards kept scope/history cleaner than one broad phase document.
 - Alternatives considered:
 - 1) Keep one task board per major phase only.
 - 2) Track minor-phase deltas inline inside roadmap notes only.
 - Tradeoffs:
-- 1) More files in `docs/tasks`, but each remains focused and easier to audit.
-- 2) Requires small discipline overhead when a new phase version starts.
+- 1) More files in `docs/tasks` increased maintenance overhead over time.
+- 2) Versioned boards improved isolation, but made "what is active now" less obvious.
 - Follow-ups:
-- 1) Continue this convention for all future minor versions.
+- 1) Superseded on 2026-02-24 by one active phase file + archived `docs/PHASELOG.md`.
 
 ### 2026-02-23 - Local seed snapshot for post-migration recovery
 - Phase: 0.2
@@ -346,18 +346,18 @@ This file is a running tutorial log that explains implementation decisions, not 
 - 2) Add sortable multi-window momentum columns (`1d`, `1w`, `2w`, `1m`, `ytd`) in holdings table.
 - 3) Evaluate selected-portfolio weighted day change once per-row windows are stable.
 
-### 2026-02-23 - `BATS:` ticker prefix normalization across import + read + seed flows
+### 2026-02-23 - Exchange-prefix ticker normalization across import + read + seed flows
 - Phase: 0.2
-- Summary: Added ticker normalization so `BATS:`-prefixed symbols (for example `BATS:SOFI`) are handled as plain tickers (`SOFI`) in frontend CSV import parsing, backend import-entry normalization, backend portfolio-view read mapping, and backend seed snapshot write/load paths.
+- Summary: Added ticker normalization so exchange-prefixed symbols (for example `NYSEARCA:SOFI`) are handled as plain tickers (`SOFI`) in frontend CSV import parsing, backend import-entry normalization, backend portfolio-view/taxonomy read mapping, backend seed snapshot write/load paths, and DB startup migration cleanup.
 - Why this approach: Google Sheets formulas can require exchange-prefixed symbols, but backend quotes/portfolio joins expect canonical ticker symbols. Normalizing once prevents duplicate-symbol drift and quote misses.
 - Alternatives considered:
 - 1) Require manual sheet edits to remove exchange prefixes before import.
 - 2) Normalize only in frontend parser and leave backend/seed paths unchanged.
 - Tradeoffs:
-- 1) Prefix handling is intentionally narrow (`BATS:` only) to avoid accidental symbol mutation.
-- 2) Existing DB rows with prefixed symbols are now normalized on read for UI/quotes, but storage remains unchanged unless re-imported.
+- 1) Generic prefix stripping can remove venue tags aggressively if a symbol intentionally relies on a leading `EXCHANGE:` format.
+- 2) DB migration needs merge rules when prefixed and canonical symbols both exist.
 - Follow-ups:
-- 1) If new exchange prefixes appear, expand normalization with an explicit allowlist and tests.
+- 1) If venue-tagged symbols are needed in the future, add an allowlist opt-out path per ticker.
 
 ### 2026-02-23 - Home quote status strip moved below holdings table
 - Phase: 0.2
@@ -402,19 +402,19 @@ This file is a running tutorial log that explains implementation decisions, not 
 - Follow-ups:
 - 1) If needed, extend URL state to include table sort keys once sort controls are finalized.
 
-### 2026-02-24 - Temporary unfinished-task consolidation before phase-board rewrite
+### 2026-02-24 - Documentation workflow finalization: one active phase + phase archive
 - Phase: process
-- Summary: Consolidated unfinished near-term tasks from `docs/tasks/PHASE-0.md`, `docs/tasks/PHASE-0.2.md`, `docs/tasks/PHASE-1.md`, and Phase 0/1 roadmap milestones into `docs/tasks/TEMP-BACKLOG.md`. Historical phase boards now keep completed entries only.
-- Why this approach: Existing task boards mixed historical done work with stale/superseded open items from pre-pivot planning, which made active scope unclear. A temporary consolidated backlog creates one place to triage before rewriting minor-version boards.
+- Summary: Finalized docs governance to keep exactly one active phase board under `docs/tasks/` (`PHASE-<version>.md`), archive completed phases in `docs/PHASELOG.md`, and keep `docs/ROADMAP.md` strategic-only.
+- Why this approach: It makes active execution unmistakable while preserving historical delivery context without cluttering the roadmap.
 - Alternatives considered:
-- 1) Keep unfinished items in each phase board and only annotate them.
-- 2) Rewrite all phase-version boards immediately in one pass.
+- 1) Keep multiple active phase-version boards in `docs/tasks/`.
+- 2) Keep a separate temporary backlog file for unresolved carryover work.
 - Tradeoffs:
-- 1) Temporary backlog introduces an extra file to maintain until the phase-board rewrite is complete.
-- 2) Some legacy items are intentionally parked in a `Needs Triage` section pending explicit close/rescope decisions.
+- 1) Phase transitions now require explicit archival steps (move content into `PHASELOG.md`).
+- 2) A single active board can hide medium-term queued work unless roadmap and guide entries are kept current.
 - Follow-ups:
-- 1) Rewrite phase-version task boards with smaller scoped minor versions after triage.
-- 2) Close or relabel legacy tasks that no longer match post-Phase-1 architecture.
+- 1) At phase close, remove the finished `docs/tasks/PHASE-<version>.md` file after archiving it in `PHASELOG.md`.
+- 2) Keep roadmap updates limited to strategy shifts, not checklist-level execution state.
 
 ### 2026-02-24 - Holdings sort controls with cash pinned across sort modes
 - Phase: 0.3
@@ -472,3 +472,157 @@ This file is a running tutorial log that explains implementation decisions, not 
 - Follow-ups:
 - 1) Add focused endpoint tests for taxonomy/theme API routes (happy path + validation failures).
 - 2) If multi-user scope expands, replace static owner assumptions (`me`, `wife`) with DB-driven owner metadata.
+
+### 2026-02-24 - Tagging batch-save action + CSV controls moved to bottom
+- Phase: 0.3
+- Summary: Added a `Save All` action in ticker taxonomy so changed rows can be saved in one pass, with per-row validation surfaced before network writes. Reordered `/tagging` so CSV import controls (and related preview/errors/warnings) render at the bottom of the workspace.
+- Why this approach: Batch-saving removes repetitive row-by-row clicks while still enforcing the same taxonomy constraints used by single-row saves. Moving CSV controls below tagging/theme tools keeps metadata maintenance as the primary top-of-page workflow.
+- Alternatives considered:
+- 1) Keep per-row save only and skip batch actions.
+- 2) Save only valid rows and silently skip invalid rows in `Save All`.
+- 3) Keep CSV controls at top and only add `Save All`.
+- Tradeoffs:
+- 1) `Save All` currently saves sequentially through the existing mutation flow, which can trigger multiple cache invalidations for large edit sets.
+- 2) Validation intentionally blocks the full batch when any changed row is invalid to avoid partial implicit outcomes.
+- Follow-ups:
+- 1) If large batches become common, add a backend batch taxonomy update endpoint for one request/one invalidation.
+
+### 2026-02-24 - Tagging taxonomy grouped by type with ETF-first ordering
+- Phase: 0.3
+- Summary: Updated `/tagging` ticker taxonomy table ordering to group by effective `asset_type`, with `ETF` rows first, then `stock`, then unclassified/cash; ticker symbol remains alphabetical inside each group.
+- Why this approach: You can focus ETF labeling/review work in one contiguous block, which is faster than scanning a pure alphabetical list.
+- Alternatives considered:
+- 1) Keep alphabetical ticker ordering only.
+- 2) Add a manual sort toggle instead of changing default order.
+- Tradeoffs:
+- 1) Rows may move between groups when `asset_type` drafts are edited before save.
+- 2) `Save All` submission order now follows group order (ETF-first) instead of pure ticker order.
+- Follow-ups:
+- 1) If needed, add a small label in the table header clarifying default grouping/sort behavior.
+
+### 2026-02-24 - Tagging ticker alphabetical ordering + ETF-to-core normalization
+- Phase: 0.3
+- Summary: Switched `/tagging` taxonomy table ordering back to strict ticker alphabetical sorting and ran a one-time local DB normalization that set all current ETF rows to the `core` strategy bucket.
+- Why this approach: Alphabetical ordering keeps lookup predictable while manual labeling work continues, and the ETF-to-core bulk update removes repetitive per-row bucket edits after marking ETF symbols.
+- Alternatives considered:
+- 1) Keep ETF-first grouped ordering.
+- 2) Keep current ETF bucket values and update manually ticker-by-ticker.
+- Tradeoffs:
+- 1) Bulk DB normalization bypasses API-level validation flow by design (operational one-time edit), so it should be used carefully.
+- 2) Future ETF imports/edits can still create non-core ETF rows unless additional automation is added.
+- Follow-ups:
+- 1) If this should be permanent behavior, add an explicit backend/admin endpoint for safe bulk taxonomy updates.
+
+### 2026-02-24 - Tagging grouping clarified: ETF, stock, then unclassified (alphabetical inside group)
+- Phase: 0.3
+- Summary: Updated `/tagging` ordering again to group rows by effective `asset_type` in this exact order: `ETF`, `stock`, then unclassified; ticker symbols sort alphabetically within each group.
+- Why this approach: This keeps ETF labeling concentrated at the top while preserving predictable ticker lookup inside each section.
+- Alternatives considered:
+- 1) Keep strict global ticker alphabetical order.
+- 2) Keep ETF-first grouping but add a secondary manual sort toggle.
+- Tradeoffs:
+- 1) Rows may move between groups while unsaved `asset_type` drafts are edited.
+- 2) `Save All` call order follows grouped view order (ETF section first).
+- Follow-ups:
+- 1) If row movement during editing feels noisy, add a lock option to keep original order until save.
+
+### 2026-02-24 - Growth Themes table cleanup: remove `Type` column
+- Phase: 0.3
+- Summary: Removed the `Type` column (`system`/`custom`) from the Growth Themes table in `/tagging` while keeping existing rename/delete button guardrails for system themes.
+- Why this approach: The column was redundant with button behavior and added noise to a narrow table.
+- Alternatives considered:
+- 1) Keep the column as-is.
+- 2) Replace text with icons/badges instead of removing it.
+- Tradeoffs:
+- 1) Users no longer see explicit system/custom text labels in-row.
+- Follow-ups:
+- 1) If needed later, add a subtle lock glyph next to system theme names instead of a full column.
+
+### 2026-02-24 - Growth Themes table sizing tweak: fill theme input column
+- Phase: 0.3
+- Summary: Updated Growth Themes table column sizing so the theme-name input column expands to fill available width while actions stay right-aligned in a compact column.
+- Why this approach: It improves readability and editing comfort for longer theme names without widening action controls.
+- Alternatives considered:
+- 1) Keep previous auto-width sizing.
+- 2) Set a fixed pixel width for the theme column.
+- Tradeoffs:
+- 1) With very narrow viewports, action buttons still reserve space and can force tighter input width.
+- Follow-ups:
+- 1) If mobile density becomes an issue, stack row actions under the input on small breakpoints.
+
+### 2026-02-24 - Tagging table regrouped by strategy, then theme, then ticker
+- Phase: 0.3
+- Summary: Changed `/tagging` ticker ordering to `strategy_bucket` first (`core`, `growth`, then unclassified), then theme name, then ticker alphabetical. Sorting uses current draft values so unsaved edits reflow immediately.
+- Why this approach: Strategy/theme grouping aligns with the way labeling work is reviewed and makes it easier to scan related positions together.
+- Alternatives considered:
+- 1) Keep type-first grouping (`ETF`, `stock`, unclassified).
+- 2) Keep strict global ticker alphabetical order.
+- Tradeoffs:
+- 1) Rows can move between sections while editing strategy/theme fields before save.
+- 2) `Save All` executes in grouped display order, not static import order.
+- Follow-ups:
+- 1) If preferred later, add a UI toggle to switch between grouped and pure alphabetical views.
+
+### 2026-02-24 - Theme label display formatting polish
+- Phase: 0.3
+- Summary: Standardized Growth Theme display labels to use title-style capitalization and slash spacing (for example `drone/defense` renders as `Drone / Defense`) in tagging dropdowns and taxonomy summary cards.
+- Why this approach: Theme names are still stored in normalized lowercase for rule consistency, but display formatting improves scanability without changing persisted values.
+- Alternatives considered:
+- 1) Store theme names in display-ready casing directly in DB.
+- 2) Keep raw lowercase values everywhere.
+- Tradeoffs:
+- 1) Acronyms like `ai` render as `Ai` with the current generic title-case formatter.
+- 2) Formatting is presentation-only, so search/validation logic must continue to use normalized raw values.
+- Follow-ups:
+- 1) If acronym casing matters, add a small display alias map for known tokens (`AI`, `ETF`, etc.).
+
+### 2026-02-24 - CSV import card width consistency on `/tagging`
+- Phase: 0.3
+- Summary: Removed the `sm:max-w-xl` width cap from `OwnerImportForm` and made the card explicitly `w-full` so the CSV import section spans the same available width as other tagging workspace cards.
+- Why this approach: The narrower import card looked visually out of place after moving CSV controls to the bottom of the page.
+- Alternatives considered:
+- 1) Keep the cap and only adjust internal field widths.
+- 2) Apply a larger but still fixed max width.
+- Tradeoffs:
+- 1) Full-width cards can feel wider on large displays, but align with the surrounding table/card rhythm.
+- Follow-ups:
+- 1) If needed later, add responsive two-column input layout inside the card for extra-wide screens.
+
+### 2026-02-24 - Exchange-prefix ticker normalization hardened and backfilled
+- Phase: 0.3
+- Summary: Replaced hardcoded venue-prefix stripping with generic exchange-prefix normalization (`EXCHANGE:SYMBOL` -> `SYMBOL`) in frontend CSV parsing and backend normalization helpers, added DB startup migration to canonicalize existing prefixed tickers, and merged duplicate ticker rows safely.
+- Why this approach: It ensures prefixed symbols are cleaned both for new imports and for historical rows already persisted in SQLite, so taxonomy editing and quote lookups stay aligned on canonical tickers.
+- Alternatives considered:
+- 1) Keep hardcoded prefix stripping and rely on future re-imports to clean old rows.
+- 2) Normalize only on read without mutating stored ticker symbols.
+- Tradeoffs:
+- 1) Generic prefix stripping is intentionally broader and may remove prefixes aggressively when present.
+- 2) Migration merge logic adds complexity to holdings reconciliation when prefixed/canonical duplicates already coexist.
+- Follow-ups:
+- 1) If venue-prefixed symbols must be preserved for a subset, add an explicit allowlist bypass.
+
+### 2026-02-24 - Strategy defaulting + stable tagging row order
+- Phase: 0.3
+- Summary: Updated `/tagging` taxonomy behavior so unclassified strategies default to `growth` for non-cash tickers with assigned asset types, and kept row order stable while edits are unsaved (rows no longer jump during dropdown interaction).
+- Why this approach: Strategy defaulting reduces repetitive manual bucket assignment, while stable ordering improves usability when making multiple edits in sequence.
+- Alternatives considered:
+- 1) Keep unsaved draft-driven re-sorting and require explicit strategy selection for every ticker.
+- 2) Apply one-time DB update only without changing ongoing default behavior.
+- Tradeoffs:
+- 1) Users can no longer persist a non-cash classified ticker with a null strategy through standard save flows.
+- 2) Stable unsaved ordering means displayed grouping can temporarily differ from draft-edited values until save/refetch.
+- Follow-ups:
+- 1) If needed, add an explicit “Apply defaults” action so users can bulk-preview defaulted growth assignments before saving.
+
+### 2026-02-24 - Phase rollover to 0.4 task board model
+- Phase: process
+- Summary: Closed Phase `0.3`, archived outcomes in `docs/PHASELOG.md`, and switched the single active phase board to `docs/tasks/PHASE-0.4.md`.
+- Why this approach: It keeps one unambiguous active execution board while preserving completed-phase context in the archive.
+- Alternatives considered:
+- 1) Keep `PHASE-0.3.md` active until first 0.4 feature lands.
+- 2) Keep both 0.3 and 0.4 boards visible during transition.
+- Tradeoffs:
+- 1) Immediate rollover requires opening 0.4 with planned items before implementation starts.
+- 2) Some readers lose granular 0.3 checklist history in `docs/tasks`, but `PHASELOG` retains completion context.
+- Follow-ups:
+- 1) Keep `ROADMAP` pointers synced whenever the active phase file changes.

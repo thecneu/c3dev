@@ -17,6 +17,7 @@ interface ImportCsvResult {
 }
 
 const REQUIRED_COLUMNS = ['ticker', 't#', 'i#', 'r#'] as const
+const EXCHANGE_PREFIX_PATTERN = /^[A-Z][A-Z0-9._-]*:/
 
 export function importHoldingsCsv({
   owner,
@@ -182,8 +183,12 @@ function parseNumber(raw: string): number | null {
 
 function normalizeTickerSymbol(raw: string): string {
   let ticker = raw.trim().toUpperCase()
-  while (ticker.startsWith('BATS:')) {
-    ticker = ticker.slice('BATS:'.length).trim()
+  while (ticker.length > 0) {
+    const prefixMatch = EXCHANGE_PREFIX_PATTERN.exec(ticker)
+    if (!prefixMatch) {
+      break
+    }
+    ticker = ticker.slice(prefixMatch[0].length).trim()
   }
   return ticker
 }

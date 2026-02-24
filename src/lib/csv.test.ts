@@ -53,10 +53,10 @@ describe('importHoldingsCsv', () => {
     )
   })
 
-  it('normalizes BATS-prefixed tickers and deduplicates against plain symbols', () => {
+  it('normalizes exchange-prefixed tickers and deduplicates against plain symbols', () => {
     const csvText = [
       'ticker,t#,i#,r#,t$,i$,r$',
-      'bats:sofi,10,,,1000,,',
+      'nysearca:sofi,10,,,1000,,',
       'SOFI,4,1,,420,80,',
     ].join('\n')
 

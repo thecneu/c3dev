@@ -70,7 +70,7 @@ export function OwnerImportForm({
   const isDisabled = hasPreview || isPreviewing || isConfirming
 
   return (
-    <form onSubmit={handleSubmit} className='mt-4 grid gap-3 rounded-md border border-border p-3 sm:max-w-xl'>
+    <form onSubmit={handleSubmit} className='mt-4 grid w-full gap-3 rounded-md border border-border p-3'>
       <p className='text-sm font-semibold'>Import CSV</p>
       {hasPreview ? (
         <p className='text-sm text-muted-foreground'>

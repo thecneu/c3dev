@@ -3,6 +3,8 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from .ticker_symbol import normalize_ticker_symbol
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = BASE_DIR / "c3.sqlite3"
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
@@ -22,6 +24,8 @@ def init_db() -> None:
         migrate_categories_table(connection)
         migrate_tickers_table(connection)
         migrate_holdings_table(connection)
+        migrate_ticker_symbols(connection)
+        migrate_default_growth_bucket(connection)
 
 
 def migrate_categories_table(connection: sqlite3.Connection) -> None:
@@ -65,3 +69,158 @@ def migrate_holdings_table(connection: sqlite3.Connection) -> None:
         )
         """
     )
+
+
+def migrate_ticker_symbols(connection: sqlite3.Connection) -> None:
+    rows = connection.execute("SELECT id, symbol FROM tickers ORDER BY id ASC").fetchall()
+    for row in rows:
+        ticker_id = int(row["id"])
+        current_symbol = str(row["symbol"])
+        normalized_symbol = normalize_ticker_symbol(current_symbol)
+        if not normalized_symbol or normalized_symbol == current_symbol:
+            continue
+
+        existing = connection.execute(
+            "SELECT id FROM tickers WHERE symbol = ?",
+            (normalized_symbol,),
+        ).fetchone()
+        if existing is None:
+            connection.execute(
+                "UPDATE tickers SET symbol = ? WHERE id = ?",
+                (normalized_symbol, ticker_id),
+            )
+            continue
+
+        existing_id = int(existing["id"])
+        if existing_id == ticker_id:
+            continue
+        _merge_ticker_rows(
+            connection,
+            source_ticker_id=ticker_id,
+            target_ticker_id=existing_id,
+        )
+
+
+def _merge_ticker_rows(
+    connection: sqlite3.Connection,
+    *,
+    source_ticker_id: int,
+    target_ticker_id: int,
+) -> None:
+    connection.execute(
+        """
+        UPDATE tickers
+        SET
+            asset_type = COALESCE(asset_type, (SELECT asset_type FROM tickers WHERE id = ?)),
+            bucket_id = COALESCE(bucket_id, (SELECT bucket_id FROM tickers WHERE id = ?)),
+            theme_id = COALESCE(theme_id, (SELECT theme_id FROM tickers WHERE id = ?))
+        WHERE id = ?
+        """,
+        (source_ticker_id, source_ticker_id, source_ticker_id, target_ticker_id),
+    )
+
+    source_holdings = connection.execute(
+        """
+        SELECT id, portfolio_id, shares, cash_dollar, target_pct_of_node
+        FROM holdings
+        WHERE ticker_id = ?
+        """,
+        (source_ticker_id,),
+    ).fetchall()
+
+    for source in source_holdings:
+        source_holding_id = int(source["id"])
+        portfolio_id = int(source["portfolio_id"])
+        source_shares = float(source["shares"])
+        source_cash = float(source["cash_dollar"]) if source["cash_dollar"] is not None else None
+        source_target_pct = (
+            float(source["target_pct_of_node"])
+            if source["target_pct_of_node"] is not None
+            else None
+        )
+
+        target = connection.execute(
+            """
+            SELECT id, shares, cash_dollar, target_pct_of_node
+            FROM holdings
+            WHERE portfolio_id = ? AND ticker_id = ?
+            """,
+            (portfolio_id, target_ticker_id),
+        ).fetchone()
+        if target is None:
+            connection.execute(
+                "UPDATE holdings SET ticker_id = ? WHERE id = ?",
+                (target_ticker_id, source_holding_id),
+            )
+            continue
+
+        target_shares = float(target["shares"])
+        target_cash = float(target["cash_dollar"]) if target["cash_dollar"] is not None else None
+        target_target_pct = (
+            float(target["target_pct_of_node"])
+            if target["target_pct_of_node"] is not None
+            else None
+        )
+
+        merged_cash = None
+        if target_cash is not None or source_cash is not None:
+            merged_cash = (target_cash or 0.0) + (source_cash or 0.0)
+
+        merged_target_pct = target_target_pct
+        if merged_target_pct is None:
+            merged_target_pct = source_target_pct
+
+        connection.execute(
+            """
+            UPDATE holdings
+            SET shares = ?, cash_dollar = ?, target_pct_of_node = ?
+            WHERE id = ?
+            """,
+            (
+                target_shares + source_shares,
+                merged_cash,
+                merged_target_pct,
+                int(target["id"]),
+            ),
+        )
+        connection.execute("DELETE FROM holdings WHERE id = ?", (source_holding_id,))
+
+    connection.execute("DELETE FROM tickers WHERE id = ?", (source_ticker_id,))
+
+
+def migrate_default_growth_bucket(connection: sqlite3.Connection) -> None:
+    growth_bucket_id = _ensure_growth_bucket(connection)
+    connection.execute(
+        """
+        UPDATE tickers
+        SET bucket_id = ?
+        WHERE
+            bucket_id IS NULL
+            AND asset_type IS NOT NULL
+            AND type != 'cash'
+            AND symbol != 'CASH'
+        """,
+        (growth_bucket_id,),
+    )
+
+
+def _ensure_growth_bucket(connection: sqlite3.Connection) -> int:
+    connection.execute(
+        """
+        INSERT INTO categories (name, level, parent_id, is_system)
+        VALUES ('growth', 'bucket', NULL, 0)
+        ON CONFLICT(name) DO UPDATE SET
+            level = excluded.level,
+            parent_id = excluded.parent_id
+        """,
+    )
+    row = connection.execute(
+        """
+        SELECT id
+        FROM categories
+        WHERE name = 'growth' AND level = 'bucket'
+        """,
+    ).fetchone()
+    if row is None:
+        raise RuntimeError("Expected 'growth' bucket category to exist.")
+    return int(row["id"])

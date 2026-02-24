@@ -168,7 +168,7 @@ export function TaggingPage() {
     <main className='mx-auto max-w-5xl space-y-5 px-4 py-5'>
       <header className='space-y-1'>
         <div className='flex items-center justify-between gap-3'>
-          <h1 className='text-xl font-semibold'>Tagging Workspace</h1>
+          <h1 className='text-xl font-semibold'>Tagging</h1>
           <Button asChild size='sm' variant='outline'>
             <Link to='/'>Back to Portfolio</Link>
           </Button>
@@ -177,32 +177,6 @@ export function TaggingPage() {
           CSV import, ticker taxonomy labeling, and growth-theme management.
         </p>
       </header>
-
-      <OwnerImportForm
-        hasPreview={pendingPreview !== null}
-        isConfirming={importMutation.isPending}
-        isPreviewing={previewMutation.isPending}
-        onCancelPreview={handleCancelPreview}
-        onConfirmImport={handleConfirmImport}
-        onPreview={handlePreview}
-        previewOwner={pendingPreview?.payload.owner ?? null}
-      />
-
-      {previewMutation.error ? (
-        <QueryError
-          title='Preview failed'
-          message={previewMutation.error.message}
-          onRetry={handlePreviewErrorRetry}
-        />
-      ) : null}
-
-      {importMutation.error ? (
-        <QueryError
-          title='Import failed'
-          message={importMutation.error.message}
-          onRetry={handleImportErrorRetry}
-        />
-      ) : null}
 
       {tickerTaxonomyQuery.error ? (
         <QueryError
@@ -233,19 +207,6 @@ export function TaggingPage() {
         />
       ) : null}
 
-      {pendingPreview ? <ImportPreview preview={pendingPreview.preview} warnings={pendingPreview.rowWarnings} /> : null}
-
-      {pendingPreview === null && lastWarnings.length > 0 ? (
-        <section className='space-y-1 rounded-md border border-border p-3'>
-          <h2 className='text-sm font-semibold'>Import warnings</h2>
-          {lastWarnings.slice(0, 10).map((warning) => (
-            <p key={warning} className='text-sm text-muted-foreground'>
-              {warning}
-            </p>
-          ))}
-        </section>
-      ) : null}
-
       {tickerTaxonomyQuery.isLoading ? (
         <section className='rounded-md border border-border p-3'>
           <div className='h-4 w-32 animate-pulse rounded bg-muted' />
@@ -271,6 +232,45 @@ export function TaggingPage() {
             themes={tickerTaxonomyQuery.data.themes}
           />
         </>
+      ) : null}
+
+      <OwnerImportForm
+        hasPreview={pendingPreview !== null}
+        isConfirming={importMutation.isPending}
+        isPreviewing={previewMutation.isPending}
+        onCancelPreview={handleCancelPreview}
+        onConfirmImport={handleConfirmImport}
+        onPreview={handlePreview}
+        previewOwner={pendingPreview?.payload.owner ?? null}
+      />
+
+      {previewMutation.error ? (
+        <QueryError
+          title='Preview failed'
+          message={previewMutation.error.message}
+          onRetry={handlePreviewErrorRetry}
+        />
+      ) : null}
+
+      {importMutation.error ? (
+        <QueryError
+          title='Import failed'
+          message={importMutation.error.message}
+          onRetry={handleImportErrorRetry}
+        />
+      ) : null}
+
+      {pendingPreview ? <ImportPreview preview={pendingPreview.preview} warnings={pendingPreview.rowWarnings} /> : null}
+
+      {pendingPreview === null && lastWarnings.length > 0 ? (
+        <section className='space-y-1 rounded-md border border-border p-3'>
+          <h2 className='text-sm font-semibold'>Import warnings</h2>
+          {lastWarnings.slice(0, 10).map((warning) => (
+            <p key={warning} className='text-sm text-muted-foreground'>
+              {warning}
+            </p>
+          ))}
+        </section>
       ) : null}
     </main>
   )

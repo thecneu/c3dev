@@ -25,6 +25,7 @@ from .models import (
     UpdateTickerTaxonomyRequest,
 )
 from .seed import load_seed_payloads, save_owner_seed, seed_file_exists
+from .ticker_symbol import normalize_ticker_symbol
 
 PortfolioStorageType = Literal["taxable", "traditional", "roth"]
 
@@ -228,18 +229,24 @@ def fetch_ticker_taxonomy() -> TickerTaxonomyResponse:
             """
         ).fetchall()
 
-    return TickerTaxonomyResponse(
-        tickers=[
+    tickers: list[TickerTaxonomyItemResponse] = []
+    for row in rows:
+        symbol = normalize_ticker_symbol(str(row["symbol"]))
+        if not symbol:
+            continue
+        tickers.append(
             TickerTaxonomyItemResponse(
-                ticker=str(row["symbol"]),
-                isCash=str(row["ticker_type"]) == "cash" or str(row["symbol"]) == "CASH",
+                ticker=symbol,
+                isCash=str(row["ticker_type"]) == "cash" or symbol == "CASH",
                 assetType=_read_asset_type(row["asset_type"]),
                 strategyBucket=_read_strategy_bucket(row["bucket_name"]),
                 themeId=int(row["theme_id"]) if row["theme_id"] is not None else None,
                 themeName=str(row["theme_name"]) if row["theme_name"] is not None else None,
             )
-            for row in rows
-        ],
+        )
+
+    return TickerTaxonomyResponse(
+        tickers=tickers,
         buckets=list(BUCKETS),
         themes=[
             ThemeOptionResponse(
@@ -274,6 +281,9 @@ def save_ticker_taxonomy(
         ticker_id = int(ticker_row["id"])
         ticker_type = str(ticker_row["type"])
         is_cash = ticker_type == "cash" or normalized_symbol == "CASH"
+        strategy_bucket = payload.strategyBucket
+        if payload.assetType is not None and strategy_bucket is None:
+            strategy_bucket = "growth"
 
         theme_name: str | None = None
         if payload.themeId is not None:
@@ -292,19 +302,19 @@ def save_ticker_taxonomy(
         _validate_taxonomy_combination(
             is_cash=is_cash,
             asset_type=payload.assetType,
-            strategy_bucket=payload.strategyBucket,
+            strategy_bucket=strategy_bucket,
             theme_name=theme_name,
         )
 
         bucket_id: int | None = None
-        if payload.strategyBucket is not None:
+        if strategy_bucket is not None:
             bucket_row = connection.execute(
                 """
                 SELECT id, level
                 FROM categories
                 WHERE name = ?
                 """,
-                (payload.strategyBucket,),
+                (strategy_bucket,),
             ).fetchone()
             if bucket_row is None or str(bucket_row["level"]) != "bucket":
                 raise ValueError("Selected strategy bucket does not exist.")
@@ -439,9 +449,10 @@ def fetch_ticker_taxonomy_item(symbol: str) -> TickerTaxonomyItemResponse:
         if row is None:
             raise ValueError(f"Ticker '{symbol}' not found.")
 
+    normalized_symbol = normalize_ticker_symbol(str(row["symbol"]))
     return TickerTaxonomyItemResponse(
-        ticker=str(row["symbol"]),
-        isCash=str(row["ticker_type"]) == "cash" or str(row["symbol"]) == "CASH",
+        ticker=normalized_symbol,
+        isCash=str(row["ticker_type"]) == "cash" or normalized_symbol == "CASH",
         assetType=_read_asset_type(row["asset_type"]),
         strategyBucket=_read_strategy_bucket(row["bucket_name"]),
         themeId=int(row["theme_id"]) if row["theme_id"] is not None else None,
@@ -941,7 +952,4 @@ def _validate_taxonomy_combination(
 
 
 def _normalize_ticker_symbol(raw: str) -> str:
-    symbol = raw.strip().upper()
-    while symbol.startswith("BATS:"):
-        symbol = symbol.removeprefix("BATS:").strip()
-    return symbol
+    return normalize_ticker_symbol(raw)

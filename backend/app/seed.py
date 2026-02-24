@@ -6,6 +6,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from .models import ImportOwnerRequest, OwnerName
+from .ticker_symbol import normalize_ticker_symbol
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SEED_PATH = BASE_DIR / ".seed" / "latest-imports.json"
@@ -89,7 +90,4 @@ def _normalize_row_dump(row: dict[str, object]) -> dict[str, object]:
 
 
 def _normalize_ticker_symbol(raw: str) -> str:
-    symbol = raw.strip().upper()
-    while symbol.startswith("BATS:"):
-        symbol = symbol.removeprefix("BATS:").strip()
-    return symbol
+    return normalize_ticker_symbol(raw)

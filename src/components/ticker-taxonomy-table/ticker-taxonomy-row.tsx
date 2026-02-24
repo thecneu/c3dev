@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { type ChangeEvent } from 'react'
 
 import { type UpdateTickerTaxonomyPayload } from '@/adapters/backend-api'
+import { formatThemeDisplayName } from '@/lib/theme-label'
 import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
 
 import { Button } from '@/components/ui/button'
@@ -11,7 +12,8 @@ interface TickerTaxonomyRowProps {
   draft: UpdateTickerTaxonomyPayload
   allowedThemes: ThemeOption[]
   errorText: string
-  isSaving: boolean
+  isSavingRow: boolean
+  isDisabled: boolean
   hasChanged: boolean
   onAssetTypeChange: (row: TickerTaxonomyItem, draft: UpdateTickerTaxonomyPayload, value: string) => void
   onStrategyBucketChange: (row: TickerTaxonomyItem, draft: UpdateTickerTaxonomyPayload, value: string) => void
@@ -24,7 +26,8 @@ export function TickerTaxonomyRow({
   draft,
   allowedThemes,
   errorText,
-  isSaving,
+  isSavingRow,
+  isDisabled,
   hasChanged,
   onAssetTypeChange,
   onStrategyBucketChange,
@@ -67,7 +70,7 @@ export function TickerTaxonomyRow({
       <td className='px-2 py-1.5'>
         <select
           className='w-full rounded border border-border bg-background px-2 py-1 text-sm'
-          disabled={isCash || isSaving}
+          disabled={isCash || isDisabled}
           onChange={handleAssetTypeSelect}
           value={draft.assetType ?? ''}
         >
@@ -79,7 +82,7 @@ export function TickerTaxonomyRow({
       <td className='px-2 py-1.5'>
         <select
           className='w-full rounded border border-border bg-background px-2 py-1 text-sm'
-          disabled={isCash || draft.assetType === null || isSaving}
+          disabled={isCash || draft.assetType === null || isDisabled}
           onChange={handleStrategyBucketSelect}
           value={draft.strategyBucket ?? ''}
         >
@@ -91,14 +94,14 @@ export function TickerTaxonomyRow({
       <td className='px-2 py-1.5'>
         <select
           className='w-full rounded border border-border bg-background px-2 py-1 text-sm'
-          disabled={isCash || draft.strategyBucket === null || isSaving}
+          disabled={isCash || draft.strategyBucket === null || isDisabled}
           onChange={handleThemeSelect}
           value={draft.themeId ?? ''}
         >
           <option value=''>Unclassified</option>
           {allowedThemes.map((theme) => (
             <option key={theme.id} value={theme.id}>
-              {theme.name}
+              {formatThemeDisplayName(theme.name)}
             </option>
           ))}
         </select>
@@ -106,13 +109,13 @@ export function TickerTaxonomyRow({
       </td>
       <td className='px-2 py-1.5 text-right'>
         <Button
-          disabled={isSaving || !hasChanged}
+          disabled={isDisabled || !hasChanged}
           onClick={handleSaveClick}
           size='sm'
           type='button'
           variant='outline'
         >
-          {isSaving ? 'Saving...' : 'Save'}
+          {isSavingRow ? 'Saving...' : 'Save'}
         </Button>
       </td>
     </tr>

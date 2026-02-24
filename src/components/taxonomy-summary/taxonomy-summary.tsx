@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 
+import { formatThemeDisplayName } from '@/lib/theme-label'
 import { type TaxonomyBreakdown } from '@/lib/taxonomy'
 
 interface TaxonomySummaryProps {
@@ -58,7 +59,7 @@ export function TaxonomySummary({ breakdown }: TaxonomySummaryProps) {
   const growthThemeRows = useMemo(
     () =>
       breakdown.growthThemes.map((theme) => ({
-        label: theme.name,
+        label: formatThemeDisplayName(theme.name),
         value: theme.totalDollar,
       })),
     [breakdown.growthThemes],
