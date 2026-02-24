@@ -626,3 +626,16 @@ This file is a running tutorial log that explains implementation decisions, not 
 - 2) Some readers lose granular 0.3 checklist history in `docs/tasks`, but `PHASELOG` retains completion context.
 - Follow-ups:
 - 1) Keep `ROADMAP` pointers synced whenever the active phase file changes.
+
+### 2026-02-24 - 0.4 board reset with separate future parking lot
+- Phase: process
+- Summary: Moved the initial Phase `0.4` candidate scope into `docs/future.md` and reset `docs/tasks/PHASE-0.4.md` to a fresh board for a new, explicitly chosen first slice.
+- Why this approach: It separates speculative future ideas from active execution so the current phase board stays focused and low-noise.
+- Alternatives considered:
+- 1) Keep future candidates inside the active 0.4 task board.
+- 2) Delay 0.4 reset until after one candidate starts implementation.
+- Tradeoffs:
+- 1) Teams now need to keep two files in sync when promoting a future idea into active work.
+- 2) The future list is intentionally non-committal, so prioritization must be explicit before implementation.
+- Follow-ups:
+- 1) Promote items from `docs/future.md` into `docs/tasks/PHASE-0.4.md` only when acceptance criteria are locked.

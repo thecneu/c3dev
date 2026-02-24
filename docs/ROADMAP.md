@@ -7,12 +7,13 @@ Single portfolio operating system across owners and account types, with clear al
 ## Documentation Sources
 
 - Active phase execution board: `docs/tasks/PHASE-0.4.md`
+- Future parking lot: `docs/future.md`
 - Completed phase archive: `docs/PHASELOG.md`
 - Implementation rationale/tutorial log: `docs/guide.md`
 
 ## Current Phase Theme (0.4)
 
-Expand decision context for DCA by adding richer multi-window price movement visibility while preserving the streamlined tagging workflow and stable editing UX.
+Start Phase 0.4 with a fresh board and define the next smallest shippable slice based on immediate workflow pain points.
 
 ## Future Direction
 
