@@ -20,12 +20,8 @@
 - [x] Load backend `backend/.env` automatically at startup (no manual `source` needed).
 - [x] Harden backend import and quote paths (strict validation, safer replacement guardrails, async quote fetch/error handling).
 - [x] Expand `AGENTS.md` backend policy with a concrete PR-review checklist (async/DB/validation/errors/coupling/security).
-- [ ] Generate and commit `backend/uv.lock` from a network-enabled environment.
-- [ ] Add backend tests for import + projection math parity.
-- [ ] Add frontend tests for API adapters and error/loading handling.
 - [x] Add frontend tests for preview/confirm form state transitions.
-- [ ] Add migration notes for future Postgres + GraphQL transition.
-- [ ] Add backup quote provider path (Alpaca) behind the same `/api/prices` contract.
+- Unfinished Phase 1 carryover tasks moved to `docs/tasks/TEMP-BACKLOG.md` on 2026-02-24.
 
 ## Current Vertical Slice
 - [x] Persistence migration: local browser storage -> SQLite via FastAPI.
