@@ -17,6 +17,7 @@ from .models import (
     ImportPreviewSummaryResponse,
     OwnerName,
     PortfolioPositionResponse,
+    PortfolioTargetItemResponse,
     PortfolioViewResponse,
     StrategyBucket,
     ThemeOptionResponse,
@@ -60,6 +61,7 @@ SEED_THEME_NAMES: tuple[str, ...] = (
     "hardware",
 )
 SYSTEM_THEME_NAMES: set[str] = {"broad", "tech"}
+TARGET_SUM_TOLERANCE = 1e-6
 
 
 @dataclass(slots=True)
@@ -174,6 +176,100 @@ def fetch_portfolio_view() -> PortfolioViewResponse:
                 positions.extend(_build_positions(owner, account, holdings))
 
         return PortfolioViewResponse(positions=positions)
+
+
+def fetch_portfolio_targets() -> list[PortfolioTargetItemResponse]:
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                o.name AS owner_name,
+                p.type AS portfolio_type,
+                pt.cash_target_pct AS cash_target_pct,
+                pt.core_target_pct AS core_target_pct,
+                pt.growth_target_pct AS growth_target_pct
+            FROM portfolio_targets pt
+            JOIN portfolios p ON p.id = pt.portfolio_id
+            JOIN owners o ON o.id = p.owner_id
+            """
+        ).fetchall()
+
+    items: list[PortfolioTargetItemResponse] = []
+    for row in rows:
+        owner_name = str(row["owner_name"])
+        portfolio_type = str(row["portfolio_type"])
+        account_type = _account_type_from_portfolio_type(portfolio_type)
+        if owner_name not in OWNER_ORDER or account_type is None:
+            continue
+
+        items.append(
+            PortfolioTargetItemResponse(
+                owner=owner_name,
+                accountType=account_type,
+                cashTargetPct=float(row["cash_target_pct"]),
+                coreTargetPct=float(row["core_target_pct"]),
+                growthTargetPct=float(row["growth_target_pct"]),
+            )
+        )
+
+    owner_rank = {owner: index for index, owner in enumerate(OWNER_ORDER)}
+    account_rank = {account: index for index, account in enumerate(ACCOUNT_TYPE_ORDER)}
+    items.sort(key=lambda item: (owner_rank[item.owner], account_rank[item.accountType]))
+    return items
+
+
+def upsert_portfolio_target(
+    *,
+    owner: OwnerName,
+    account_type: AccountType,
+    cash_target_pct: float,
+    core_target_pct: float,
+    growth_target_pct: float,
+) -> PortfolioTargetItemResponse:
+    _validate_target_distribution(
+        cash_target_pct=cash_target_pct,
+        core_target_pct=core_target_pct,
+        growth_target_pct=growth_target_pct,
+    )
+
+    with get_connection() as connection:
+        owner_id = _ensure_owner(connection, owner)
+        portfolio_ids = _ensure_owner_portfolios(connection, owner_id)
+        portfolio_id = portfolio_ids[account_type]
+        updated_at_iso = datetime.now(tz=UTC).isoformat()
+
+        connection.execute(
+            """
+            INSERT INTO portfolio_targets (
+                portfolio_id,
+                cash_target_pct,
+                core_target_pct,
+                growth_target_pct,
+                updated_at_iso
+            ) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(portfolio_id)
+            DO UPDATE SET
+                cash_target_pct = excluded.cash_target_pct,
+                core_target_pct = excluded.core_target_pct,
+                growth_target_pct = excluded.growth_target_pct,
+                updated_at_iso = excluded.updated_at_iso
+            """,
+            (
+                portfolio_id,
+                cash_target_pct,
+                core_target_pct,
+                growth_target_pct,
+                updated_at_iso,
+            ),
+        )
+
+    return PortfolioTargetItemResponse(
+        owner=owner,
+        accountType=account_type,
+        cashTargetPct=cash_target_pct,
+        coreTargetPct=core_target_pct,
+        growthTargetPct=growth_target_pct,
+    )
 
 
 def ensure_taxonomy_seeds() -> None:
@@ -949,6 +1045,25 @@ def _validate_taxonomy_combination(
         normalized_theme_name = _normalize_theme_name(theme_name)
         if normalized_theme_name not in CORE_ETF_THEME_NAMES:
             raise ValueError("Core ETFs must use the 'broad' or 'tech' theme.")
+
+
+def _validate_target_distribution(
+    *,
+    cash_target_pct: float,
+    core_target_pct: float,
+    growth_target_pct: float,
+) -> None:
+    values = (cash_target_pct, core_target_pct, growth_target_pct)
+    labels = ("cash", "core", "growth")
+    for label, value in zip(labels, values, strict=True):
+        if not math.isfinite(value):
+            raise ValueError(f"Target '{label}' must be a finite number.")
+        if value < 0 or value > 1:
+            raise ValueError(f"Target '{label}' must be between 0 and 1.")
+
+    total = cash_target_pct + core_target_pct + growth_target_pct
+    if not math.isclose(total, 1.0, abs_tol=TARGET_SUM_TOLERANCE):
+        raise ValueError("Target percentages must sum to 1.0.")
 
 
 def _normalize_ticker_symbol(raw: str) -> str:

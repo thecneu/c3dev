@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-import { DesignV0Dashboard } from '@/components/design-v0-dashboard/design-v0-dashboard'
+import { DesignV0Dashboard } from '@/components/design/design-v0-dashboard'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 

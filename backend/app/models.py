@@ -88,12 +88,30 @@ class TickerTaxonomyResponse(BaseModel):
     themes: list[ThemeOptionResponse]
 
 
+class PortfolioTargetItemResponse(BaseModel):
+    owner: OwnerName
+    accountType: AccountType
+    cashTargetPct: float = Field(ge=0, le=1, allow_inf_nan=False)
+    coreTargetPct: float = Field(ge=0, le=1, allow_inf_nan=False)
+    growthTargetPct: float = Field(ge=0, le=1, allow_inf_nan=False)
+
+
+class PortfolioTargetsResponse(BaseModel):
+    targets: list[PortfolioTargetItemResponse]
+
+
 class UpdateTickerTaxonomyRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     assetType: AssetType | None = None
     strategyBucket: StrategyBucket | None = None
     themeId: int | None = Field(default=None, ge=1)
+
+
+class UpsertPortfolioTargetRequest(BaseModel):
+    cashTargetPct: float = Field(ge=0, le=1, allow_inf_nan=False)
+    coreTargetPct: float = Field(ge=0, le=1, allow_inf_nan=False)
+    growthTargetPct: float = Field(ge=0, le=1, allow_inf_nan=False)
 
 
 class ThemeUpsertRequest(BaseModel):

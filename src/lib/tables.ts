@@ -164,7 +164,7 @@ function typeLabel(type: AccountType): string {
     case 'tax':
       return 'Tax'
     case 'trad':
-      return 'Trad'
+      return 'IRA'
     case 'roth':
       return 'Roth'
   }

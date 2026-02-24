@@ -1,22 +1,31 @@
 import { useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 
-import { HoldingsTable } from '@/components/holdings-table/holdings-table'
-import { OwnerSummary } from '@/components/owner-summary/owner-summary'
-import { PortfolioFilters } from '@/components/portfolio-filters/portfolio-filters'
-import { PortfolioLoadingSkeleton } from '@/components/portfolio-loading-skeleton/portfolio-loading-skeleton'
-import { QueryError } from '@/components/query-error/query-error'
+import { HoldingsTable } from '@/components/portfolio/holdings-table'
+import { OwnerSummary } from '@/components/portfolio/owner-summary'
+import { PortfolioFilters } from '@/components/portfolio/portfolio-filters'
+import { PortfolioLoadingSkeleton } from '@/components/portfolio/portfolio-loading-skeleton'
+import {
+  PortfolioTargetSummary,
+  PortfolioTargetSummarySkeleton,
+} from '@/components/portfolio/portfolio-target-summary'
+import { QueryError } from '@/components/query-error'
 import {
   TaxonomySummary,
   TaxonomySummarySkeleton,
-} from '@/components/taxonomy-summary/taxonomy-summary'
+} from '@/components/taxonomy-summary'
 import { Button } from '@/components/ui/button'
 import { GearIcon } from '@/components/ui/gear-icon'
 import { RetryIcon } from '@/components/ui/retry-icon'
 import { usePortfolioFilterUrlState } from '@/helpers/portfolio-filter-url'
 import {
+  buildImpliedTargetBreakdown,
+  buildSliceTotalsFromOwnerSummary,
+} from '@/helpers/portfolio-targets'
+import {
   useFailedPriceRetryCoordinator,
   usePortfolioPricesQuery,
+  usePortfolioTargetsQuery,
   usePortfolioViewQuery,
   useTickerTaxonomyQuery,
 } from '@/hooks/portfolio'
@@ -41,6 +50,7 @@ export function HomePage() {
 
   const portfolioViewQuery = usePortfolioViewQuery()
   const tickerTaxonomyQuery = useTickerTaxonomyQuery()
+  const portfolioTargetsQuery = usePortfolioTargetsQuery()
   const positions = portfolioViewQuery.data?.positions ?? EMPTY_POSITIONS
 
   const tickers = useMemo(
@@ -89,6 +99,18 @@ export function HomePage() {
       }),
     [tableRowsResult.rows, tickerTaxonomyQuery.data?.tickers],
   )
+  const targetBreakdown = buildImpliedTargetBreakdown({
+    actualByBucket: {
+      cash: taxonomyBreakdown.typeTotals.cash,
+      core: taxonomyBreakdown.strategyTotals.core,
+      growth: taxonomyBreakdown.strategyTotals.growth,
+    },
+    selectedAccounts,
+    selectedOwners,
+    selectedTotalDollar: tableRowsResult.selectedTotalDollar,
+    sliceTotals: buildSliceTotalsFromOwnerSummary(ownerSummary),
+    targets: portfolioTargetsQuery.data?.targets ?? [],
+  })
 
   const handlePortfolioRetry = useCallback(() => {
     void portfolioViewQuery.refetch()
@@ -99,6 +121,9 @@ export function HomePage() {
   const handleForceRetryQuotes = useCallback(() => {
     void failedPriceRetry.retryFailedNow()
   }, [failedPriceRetry])
+  const handlePortfolioTargetsRetry = useCallback(() => {
+    void portfolioTargetsQuery.refetch()
+  }, [portfolioTargetsQuery])
   const canForceRetryQuotes =
     failedPriceRetry.isCapped && failedPriceRetry.failedCount > 0
 
@@ -179,6 +204,25 @@ export function HomePage() {
 
               {!tickerTaxonomyQuery.isLoading && !tickerTaxonomyQuery.error ? (
                 <TaxonomySummary breakdown={taxonomyBreakdown} />
+              ) : null}
+
+              {portfolioTargetsQuery.isLoading ? <PortfolioTargetSummarySkeleton /> : null}
+
+              {portfolioTargetsQuery.error ? (
+                <QueryError
+                  title="Failed to load portfolio targets"
+                  message={portfolioTargetsQuery.error.message}
+                  onRetry={handlePortfolioTargetsRetry}
+                />
+              ) : null}
+
+              {!portfolioTargetsQuery.isLoading && !portfolioTargetsQuery.error ? (
+                <PortfolioTargetSummary
+                  coveredTotalDollar={targetBreakdown.coveredTotalDollar}
+                  missingSlices={targetBreakdown.missingSlices}
+                  rows={targetBreakdown.rows}
+                  selectedTotalDollar={tableRowsResult.selectedTotalDollar}
+                />
               ) : null}
             </aside>
           </section>

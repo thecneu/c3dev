@@ -6,6 +6,8 @@ import {
   type ImportPreviewAccountBreakdown,
   type ImportPreviewResponse,
   type ImportPreviewSummary,
+  type PortfolioSliceTarget,
+  type PortfolioTargetsData,
   type PortfolioViewData,
   type PriceItem,
   type TickerTaxonomyData,
@@ -81,6 +83,12 @@ export function parseTickerTaxonomyData(raw: unknown): TickerTaxonomyData {
   }
 }
 
+export function parsePortfolioTargetsData(raw: unknown): PortfolioTargetsData {
+  const record = readRecord(raw, 'portfolio targets response')
+  const targets = readArray(record.targets, 'portfolioTargets.targets').map(parsePortfolioSliceTarget)
+  return { targets }
+}
+
 export function parseTickerTaxonomyItem(raw: unknown): TickerTaxonomyItem {
   const record = readRecord(raw, 'ticker taxonomy item')
   return {
@@ -99,6 +107,17 @@ export function parseThemeOption(raw: unknown): ThemeOption {
     id: readPositiveNumber(record.id, 'theme.id'),
     name: readString(record.name, 'theme.name'),
     isSystem: readBoolean(record.isSystem, 'theme.isSystem'),
+  }
+}
+
+export function parsePortfolioSliceTarget(raw: unknown): PortfolioSliceTarget {
+  const record = readRecord(raw, 'portfolio slice target')
+  return {
+    owner: readOwnerId(record.owner),
+    accountType: readAccountType(record.accountType),
+    cashTargetPct: readNumber(record.cashTargetPct, 'portfolioSliceTarget.cashTargetPct'),
+    coreTargetPct: readNumber(record.coreTargetPct, 'portfolioSliceTarget.coreTargetPct'),
+    growthTargetPct: readNumber(record.growthTargetPct, 'portfolioSliceTarget.growthTargetPct'),
   }
 }
 

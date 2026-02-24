@@ -639,3 +639,66 @@ This file is a running tutorial log that explains implementation decisions, not 
 - 2) The future list is intentionally non-committal, so prioritization must be explicit before implementation.
 - Follow-ups:
 - 1) Promote items from `docs/future.md` into `docs/tasks/PHASE-0.4.md` only when acceptance criteria are locked.
+
+### 2026-02-24 - Phase 0.4 v1 targets: per-slice target editing + implied portfolio target view
+- Phase: 0.4
+- Summary: Added portfolio target configuration for each owner/account slice (`cash/core/growth`) with backend persistence, then surfaced implied targets in Portfolio based on current owner/account filters. Tagging now includes a Targets editor with exactly one Owner and one Account selected at a time, current allocation snapshot (`$` + `%`), and strict 100% validation before save.
+- What was built:
+- 1) Backend: new `portfolio_targets` table and two API routes:
+- `GET /api/portfolio-targets`
+- `PUT /api/portfolio-targets/{owner}/{account_type}`
+- 2) Frontend data layer: typed target models/parsers, target API adapter, query key, and query/mutation hooks.
+- 3) Tagging UI: targets editor card with single-select owner/account controls and save workflow.
+- 4) Portfolio UI: target summary card showing Actual vs Target for `Cash/Core/Growth` in both dollar and percent terms, including missing-target coverage notice.
+- Why this approach: It keeps v1 target editing simple and explicit (one slice at a time) while allowing Portfolio to compute realistic multi-slice implied targets without introducing drift logic yet.
+- Alternatives considered:
+- 1) Store one global target profile instead of per owner/account slices.
+- 2) Add default targets automatically from current allocation on first load.
+- 3) Defer backend storage and keep targets only in local frontend state.
+- Tradeoffs:
+- 1) Without defaults, some selected slices can remain uncovered until manually configured; Portfolio now reports missing-target coverage explicitly.
+- 2) Drift/gap decision logic is still intentionally deferred to v2.
+- 3) A few callback handlers use `useCallback` because current lint/perf rules disallow newly-created JSX handler functions.
+- Future migration notes:
+- 1) v2 can add drift columns (`actual-target`) and recommendation logic on top of the current target baseline.
+- 2) v2 can add target visibility/edit affordances directly in Tagging taxonomy workflows.
+- 3) If owner/account dimensions become dynamic from schema, target route path params can move from literals to DB-driven identifiers.
+
+### 2026-02-24 - Tagging workspace converted to tabs (Targets-first default)
+- Phase: 0.4
+- Summary: Reworked `/tagging` into a two-tab flow with `Targets` as the default active tab and the existing taxonomy/theme/import workflow moved to a second `Tagging + Import` tab.
+- Why this approach: Target setting is now the primary v1 workflow, so making it the default reduces clicks while preserving the previous tooling in place.
+- Alternatives considered:
+- 1) Keep a single long page and only reorder sections.
+- 2) Make `Tagging + Import` the default and keep targets secondary.
+- Tradeoffs:
+- 1) Hidden-tab content is less immediately visible, but the page is less cognitively dense.
+- 2) Both tab data hooks still initialize so tab switches remain instant.
+- Future migration notes:
+- 1) If needed, tab selection can be URL-synced for deep-linking (`/tagging?tab=targets`).
+
+### 2026-02-24 - Components folder restructure by domain + helpers-only local non-TSX layout
+- Phase: 0.4
+- Summary: Reorganized `src/components` into domain folders (`portfolio`, `tagging`, `import`, `design`), flattened standalone single-file components to `src/components/*.tsx`, and moved non-TSX feature support files into local `helpers/` directories. Shared non-TSX editor types moved to `src/helpers`.
+- Why this approach: It reduces folder sprawl from one-file-per-folder patterns while still keeping multi-file feature code co-located and easier to navigate.
+- Alternatives considered:
+- 1) Keep one-folder-per-component pattern for every component.
+- 2) Fully flatten all component files regardless of domain grouping.
+- Tradeoffs:
+- 1) Path churn required broad import updates.
+- 2) Local hook files under feature `helpers/` prioritize layout consistency over semantic `hooks/` naming inside feature folders.
+- Future migration notes:
+- 1) If directory-level ownership tooling is added later, this structure already maps cleanly to domain ownership boundaries.
+
+### 2026-02-24 - Targets editor table input placement + partial-entry submission flow
+- Phase: 0.4
+- Summary: Moved target inputs directly into the per-bucket table rows (between bucket label and current allocation), and changed save behavior to allow partial entry. Missing bucket percentages now auto-fill from existing saved values when present, or split the remaining percentage across blank buckets for first-time setup.
+- Why this approach: It keeps editing context local to each bucket and removes unnecessary friction when users only want to change one target input.
+- Alternatives considered:
+- 1) Keep separate input row below the table.
+- 2) Require all three fields every save.
+- Tradeoffs:
+- 1) Auto-fill behavior adds implicit logic, so the UI now surfaces a small note when any buckets were auto-filled.
+- 2) First-time partial entries can produce fractional auto-filled percentages.
+- Future migration notes:
+- 1) If needed later, expose a toggle for auto-fill strategy (equal split vs fixed defaults).

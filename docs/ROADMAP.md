@@ -6,14 +6,19 @@ Single portfolio operating system across owners and account types, with clear al
 
 ## Documentation Sources
 
-- Active phase execution board: `docs/tasks/PHASE-0.4.md`
+- Active phase execution board: `docs/tasks/PHASE-0.5.md`
 - Future parking lot: `docs/future.md`
 - Completed phase archive: `docs/PHASELOG.md`
 - Implementation rationale/tutorial log: `docs/guide.md`
 
-## Current Phase Theme (0.4)
+## Current Phase Theme (0.5)
 
-Start Phase 0.4 with a fresh board and define the next smallest shippable slice based on immediate workflow pain points.
+Begin Phase 0.5 with individual ticker targets as the next product slice, starting with a scoped v1 definition.
+
+### 0.5 Progress Snapshot
+
+- Phase 0.4 shipped: per owner/account `cash/core/growth` targets with implied-target portfolio view.
+- Phase 0.5 board initialized for individual ticker-target planning and first implementation slice.
 
 ## Future Direction
 

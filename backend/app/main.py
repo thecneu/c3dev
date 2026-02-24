@@ -9,8 +9,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .db import init_db
 from .models import (
+    AccountType,
     ImportOwnerRequest,
     ImportPreviewResponse,
+    OwnerName,
+    PortfolioTargetItemResponse,
+    PortfolioTargetsResponse,
     PortfolioViewResponse,
     PricesResponse,
     ThemeOptionResponse,
@@ -18,6 +22,7 @@ from .models import (
     TickerTaxonomyItemResponse,
     TickerTaxonomyResponse,
     UpdateTickerTaxonomyRequest,
+    UpsertPortfolioTargetRequest,
 )
 from .prices import FinnhubPriceService
 from .repository import (
@@ -26,12 +31,14 @@ from .repository import (
     ensure_seed_snapshot_from_db,
     ensure_taxonomy_seeds,
     fetch_import_preview,
+    fetch_portfolio_targets,
     fetch_portfolio_view,
     fetch_ticker_taxonomy,
     rename_theme,
     restore_seed_imports_if_empty,
     save_owner_import,
     save_ticker_taxonomy,
+    upsert_portfolio_target,
 )
 from .settings import load_env_file
 
@@ -83,6 +90,32 @@ def get_portfolio_view() -> PortfolioViewResponse:
 @app.get("/api/ticker-taxonomy", response_model=TickerTaxonomyResponse)
 def get_ticker_taxonomy() -> TickerTaxonomyResponse:
     return fetch_ticker_taxonomy()
+
+
+@app.get("/api/portfolio-targets", response_model=PortfolioTargetsResponse)
+def get_portfolio_targets() -> PortfolioTargetsResponse:
+    return PortfolioTargetsResponse(targets=fetch_portfolio_targets())
+
+
+@app.put(
+    "/api/portfolio-targets/{owner}/{account_type}",
+    response_model=PortfolioTargetItemResponse,
+)
+def put_portfolio_target(
+    owner: OwnerName,
+    account_type: AccountType,
+    payload: UpsertPortfolioTargetRequest,
+) -> PortfolioTargetItemResponse:
+    try:
+        return upsert_portfolio_target(
+            owner=owner,
+            account_type=account_type,
+            cash_target_pct=payload.cashTargetPct,
+            core_target_pct=payload.coreTargetPct,
+            growth_target_pct=payload.growthTargetPct,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.put("/api/ticker-taxonomy/{symbol}", response_model=TickerTaxonomyItemResponse)

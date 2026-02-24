@@ -17,6 +17,7 @@
   },
   "rules": {
     "no-console": "warn",
+    "no-nested-ternary": "error",
     "curly": ["error", "multi-line"],
     "prefer-const": [
       "error",

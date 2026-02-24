@@ -48,3 +48,11 @@ CREATE TABLE IF NOT EXISTS holdings (
     target_pct_of_node REAL,
     UNIQUE(portfolio_id, ticker_id)
 );
+
+CREATE TABLE IF NOT EXISTS portfolio_targets (
+    portfolio_id INTEGER PRIMARY KEY REFERENCES portfolios(id) ON DELETE CASCADE,
+    cash_target_pct REAL NOT NULL CHECK(cash_target_pct >= 0 AND cash_target_pct <= 1),
+    core_target_pct REAL NOT NULL CHECK(core_target_pct >= 0 AND core_target_pct <= 1),
+    growth_target_pct REAL NOT NULL CHECK(growth_target_pct >= 0 AND growth_target_pct <= 1),
+    updated_at_iso TEXT NOT NULL
+);

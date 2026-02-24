@@ -103,7 +103,7 @@ type SortHeaderProps = {
 
 function SortHeader({ align, currentSort, label, onSortChange, sortKey }: SortHeaderProps) {
   const isActive = currentSort.key === sortKey
-  const indicator = isActive ? (currentSort.direction === 'asc' ? ' ^' : ' v') : ''
+  const indicator = sortIndicator(isActive, currentSort.direction)
   const nextSort = buildNextSort(currentSort, sortKey)
   const handleSortClick = useCallback(() => {
     onSortChange(nextSort)
@@ -177,4 +177,14 @@ function formatDayChangePercent(value: number | null): string {
 
 function formatPercent(value: number): string {
   return `${(value * 100).toFixed(2)}%`
+}
+
+function sortIndicator(isActive: boolean, direction: AggregatedTableSort['direction']): string {
+  if (!isActive) {
+    return ''
+  }
+  if (direction === 'asc') {
+    return ' ^'
+  }
+  return ' v'
 }

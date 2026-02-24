@@ -1,17 +1,24 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { ImportPreview } from '@/components/import-preview/import-preview'
-import { OwnerImportForm } from '@/components/owner-import-form/owner-import-form'
-import { QueryError } from '@/components/query-error/query-error'
-import { ThemeManager } from '@/components/theme-manager/theme-manager'
-import { TickerTaxonomyTable } from '@/components/ticker-taxonomy-table/ticker-taxonomy-table'
+import { ImportPreview } from '@/components/import/import-preview'
+import { PortfolioTargetsEditor } from '@/components/tagging/portfolio-targets-editor'
+import { OwnerImportForm } from '@/components/import/owner-import-form'
+import { QueryError } from '@/components/query-error'
+import { ThemeManager } from '@/components/tagging/theme-manager'
+import { TickerTaxonomyTable } from '@/components/tagging/ticker-taxonomy-table'
 import { Button } from '@/components/ui/button'
+import { usePortfolioTargetsWorkspace } from '@/hooks/use-portfolio-targets-workspace'
 import { useTaggingWorkspace } from '@/hooks/use-tagging-workspace'
 
+type TaggingTabId = 'targets' | 'workspace'
+
 export function TaggingPage() {
+  const [activeTab, setActiveTab] = useState<TaggingTabId>('targets')
+
   const {
     createThemeMutation,
+    deleteThemeMutation,
     handleCancelPreview,
     handleConfirmImport,
     handleCreateTheme,
@@ -30,23 +37,61 @@ export function TaggingPage() {
     resetThemeMutations,
     tickerTaxonomyQuery,
     updateTickerTaxonomyMutation,
-    deleteThemeMutation,
   } = useTaggingWorkspace()
+
+  const {
+    accountSections,
+    isLoadingSnapshot,
+    portfolioTargetsQuery,
+    retrySnapshot,
+    saveTargetForAccount,
+    savingAccountType,
+    selectedOwner,
+    setSelectedOwner,
+    snapshotError,
+    upsertPortfolioTargetMutation,
+  } = usePortfolioTargetsWorkspace()
 
   const themeMutationError =
     createThemeMutation.error ?? renameThemeMutation.error ?? deleteThemeMutation.error ?? null
+
+  const handleShowTargetsTab = useCallback(() => {
+    setActiveTab('targets')
+  }, [])
+
+  const handleShowWorkspaceTab = useCallback(() => {
+    setActiveTab('workspace')
+  }, [])
+
   const handleTickerTaxonomyRetry = useCallback(() => {
     void tickerTaxonomyQuery.refetch()
   }, [tickerTaxonomyQuery])
+
   const handleTickerTaxonomyMutationRetry = useCallback(() => {
     updateTickerTaxonomyMutation.reset()
   }, [updateTickerTaxonomyMutation])
+
   const handlePreviewRetry = useCallback(() => {
     previewMutation.reset()
   }, [previewMutation])
+
   const handleImportRetry = useCallback(() => {
     importMutation.reset()
   }, [importMutation])
+
+  const handlePortfolioTargetsRetry = useCallback(() => {
+    void portfolioTargetsQuery.refetch()
+  }, [portfolioTargetsQuery])
+
+  const handleTargetSaveRetry = useCallback(() => {
+    upsertPortfolioTargetMutation.reset()
+  }, [upsertPortfolioTargetMutation])
+
+  const handleTargetSnapshotRetry = useCallback(() => {
+    void retrySnapshot()
+  }, [retrySnapshot])
+
+  const isTargetsTab = activeTab === 'targets'
 
   return (
     <main className="mx-auto w-full max-w-[100rem] space-y-5 px-6 py-5">
@@ -58,88 +103,150 @@ export function TaggingPage() {
           </Button>
         </div>
         <p className="text-muted-foreground text-sm">
-          CSV import, ticker taxonomy labeling, and growth-theme management.
+          Targets, ticker taxonomy labeling, growth-theme management, and CSV import.
         </p>
       </header>
 
-      {tickerTaxonomyQuery.error ? (
-        <QueryError
-          title="Failed to load ticker taxonomy"
-          message={tickerTaxonomyQuery.error.message}
-          onRetry={handleTickerTaxonomyRetry}
-        />
-      ) : null}
+      <section className="border-border bg-muted/20 flex items-center gap-2 rounded-md border p-2">
+        <Button
+          onClick={handleShowTargetsTab}
+          size="sm"
+          type="button"
+          variant={isTargetsTab ? 'default' : 'outline'}
+        >
+          Targets
+        </Button>
+        <Button
+          onClick={handleShowWorkspaceTab}
+          size="sm"
+          type="button"
+          variant={isTargetsTab ? 'outline' : 'default'}
+        >
+          Tagging + Import
+        </Button>
+      </section>
 
-      {updateTickerTaxonomyMutation.error ? (
-        <QueryError
-          title="Failed to save ticker taxonomy"
-          message={updateTickerTaxonomyMutation.error.message}
-          onRetry={handleTickerTaxonomyMutationRetry}
-        />
-      ) : null}
-
-      {themeMutationError ? (
-        <QueryError
-          title="Theme update failed"
-          message={themeMutationError.message}
-          onRetry={resetThemeMutations}
-        />
-      ) : null}
-
-      {tickerTaxonomyQuery.isLoading ? <TickerTaxonomySkeleton /> : null}
-
-      {tickerTaxonomyQuery.data ? (
+      {isTargetsTab ? (
         <>
-          <TickerTaxonomyTable
-            onSave={handleSaveTickerTaxonomy}
-            pendingTicker={pendingTicker}
-            rows={tickerTaxonomyQuery.data.tickers}
-            themes={tickerTaxonomyQuery.data.themes}
-          />
-          <ThemeManager
-            onCreate={handleCreateTheme}
-            onDelete={handleDeleteTheme}
-            onRename={handleRenameTheme}
-            pendingAction={pendingThemeAction}
-            pendingThemeId={pendingThemeId}
-            themes={tickerTaxonomyQuery.data.themes}
-          />
+          {snapshotError ? (
+            <QueryError
+              title="Failed to load target snapshot"
+              message={snapshotError.message}
+              onRetry={handleTargetSnapshotRetry}
+            />
+          ) : null}
+
+          {portfolioTargetsQuery.error ? (
+            <QueryError
+              title="Failed to load targets"
+              message={portfolioTargetsQuery.error.message}
+              onRetry={handlePortfolioTargetsRetry}
+            />
+          ) : null}
+
+          {upsertPortfolioTargetMutation.error ? (
+            <QueryError
+              title="Failed to save targets"
+              message={upsertPortfolioTargetMutation.error.message}
+              onRetry={handleTargetSaveRetry}
+            />
+          ) : null}
+
+          {!isLoadingSnapshot && !snapshotError && !portfolioTargetsQuery.isLoading && !portfolioTargetsQuery.error ? (
+            <PortfolioTargetsEditor
+              accountSections={accountSections}
+              onOwnerChange={setSelectedOwner}
+              onSaveForAccount={saveTargetForAccount}
+              saveError={null}
+              selectedOwner={selectedOwner}
+              savingAccountType={savingAccountType}
+            />
+          ) : null}
+
+          {isLoadingSnapshot || portfolioTargetsQuery.isLoading ? <TargetsEditorSkeleton /> : null}
         </>
-      ) : null}
+      ) : (
+        <>
+          {tickerTaxonomyQuery.error ? (
+            <QueryError
+              title="Failed to load ticker taxonomy"
+              message={tickerTaxonomyQuery.error.message}
+              onRetry={handleTickerTaxonomyRetry}
+            />
+          ) : null}
 
-      <OwnerImportForm
-        hasPreview={pendingPreview !== null}
-        isConfirming={importMutation.isPending}
-        isPreviewing={previewMutation.isPending}
-        onCancelPreview={handleCancelPreview}
-        onConfirmImport={handleConfirmImport}
-        onPreview={handlePreview}
-        previewOwner={pendingPreview?.payload.owner ?? null}
-      />
+          {updateTickerTaxonomyMutation.error ? (
+            <QueryError
+              title="Failed to save ticker taxonomy"
+              message={updateTickerTaxonomyMutation.error.message}
+              onRetry={handleTickerTaxonomyMutationRetry}
+            />
+          ) : null}
 
-      {previewMutation.error ? (
-        <QueryError
-          title="Preview failed"
-          message={previewMutation.error.message}
-          onRetry={handlePreviewRetry}
-        />
-      ) : null}
+          {themeMutationError ? (
+            <QueryError
+              title="Theme update failed"
+              message={themeMutationError.message}
+              onRetry={resetThemeMutations}
+            />
+          ) : null}
 
-      {importMutation.error ? (
-        <QueryError
-          title="Import failed"
-          message={importMutation.error.message}
-          onRetry={handleImportRetry}
-        />
-      ) : null}
+          {tickerTaxonomyQuery.isLoading ? <TickerTaxonomySkeleton /> : null}
 
-      {pendingPreview ? (
-        <ImportPreview preview={pendingPreview.preview} warnings={pendingPreview.rowWarnings} />
-      ) : null}
+          {tickerTaxonomyQuery.data ? (
+            <>
+              <TickerTaxonomyTable
+                onSave={handleSaveTickerTaxonomy}
+                pendingTicker={pendingTicker}
+                rows={tickerTaxonomyQuery.data.tickers}
+                themes={tickerTaxonomyQuery.data.themes}
+              />
+              <ThemeManager
+                onCreate={handleCreateTheme}
+                onDelete={handleDeleteTheme}
+                onRename={handleRenameTheme}
+                pendingAction={pendingThemeAction}
+                pendingThemeId={pendingThemeId}
+                themes={tickerTaxonomyQuery.data.themes}
+              />
+            </>
+          ) : null}
 
-      {pendingPreview === null && lastWarnings.length > 0 ? (
-        <ImportWarnings warnings={lastWarnings} />
-      ) : null}
+          <OwnerImportForm
+            hasPreview={pendingPreview !== null}
+            isConfirming={importMutation.isPending}
+            isPreviewing={previewMutation.isPending}
+            onCancelPreview={handleCancelPreview}
+            onConfirmImport={handleConfirmImport}
+            onPreview={handlePreview}
+            previewOwner={pendingPreview?.payload.owner ?? null}
+          />
+
+          {previewMutation.error ? (
+            <QueryError
+              title="Preview failed"
+              message={previewMutation.error.message}
+              onRetry={handlePreviewRetry}
+            />
+          ) : null}
+
+          {importMutation.error ? (
+            <QueryError
+              title="Import failed"
+              message={importMutation.error.message}
+              onRetry={handleImportRetry}
+            />
+          ) : null}
+
+          {pendingPreview ? (
+            <ImportPreview preview={pendingPreview.preview} warnings={pendingPreview.rowWarnings} />
+          ) : null}
+
+          {pendingPreview === null && lastWarnings.length > 0 ? (
+            <ImportWarnings warnings={lastWarnings} />
+          ) : null}
+        </>
+      )}
     </main>
   )
 }
@@ -167,6 +274,20 @@ function ImportWarnings({ warnings }: ImportWarningsProps) {
           {warning}
         </p>
       ))}
+    </section>
+  )
+}
+
+function TargetsEditorSkeleton() {
+  return (
+    <section className="border-border space-y-2 rounded-md border p-3">
+      <div className="bg-muted h-5 w-24 animate-pulse rounded" />
+      <div className="grid gap-2 md:grid-cols-2">
+        <div className="bg-muted/70 h-9 w-full animate-pulse rounded" />
+        <div className="bg-muted/70 h-9 w-full animate-pulse rounded" />
+      </div>
+      <div className="bg-muted/70 h-20 w-full animate-pulse rounded" />
+      <div className="bg-muted/70 h-9 w-full animate-pulse rounded" />
     </section>
   )
 }

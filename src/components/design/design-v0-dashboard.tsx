@@ -1094,6 +1094,8 @@ export function DesignV0Dashboard() {
               <div className='overflow-hidden rounded-lg border border-slate-800'>
                 {themeMetrics.map((theme) => {
                   const driftDollar = (theme.driftPct / 100) * totalValue
+                  const driftDollarLabel = driftDollarSummaryLabel(driftDollar)
+                  const driftDollarClass = driftDollarSummaryClass(driftDollar)
                   return (
                     <button
                       key={theme.id}
@@ -1121,8 +1123,8 @@ export function DesignV0Dashboard() {
                         />
                       </div>
                       <div className='flex items-center justify-between text-[0.68rem]'>
-                        <span className={cn(Math.abs(driftDollar) <= 25 ? 'text-slate-500' : driftDollar >= 0 ? 'text-rose-300' : 'text-sky-300')}>
-                          {Math.abs(driftDollar) <= 25 ? 'On target' : formatSignedCurrency(driftDollar)}
+                        <span className={cn(driftDollarClass)}>
+                          {driftDollarLabel}
                         </span>
                         <span className={cn(theme.driftPct >= 0 ? 'text-rose-300' : 'text-sky-300')}>
                           {theme.driftPct >= 0 ? '▲ ' : '▼ '}
@@ -1270,4 +1272,21 @@ function formatSignedPercent(value: number): string {
     return `-${absolute}%`
   }
   return `${absolute}%`
+}
+
+function driftDollarSummaryClass(driftDollar: number): string {
+  if (Math.abs(driftDollar) <= 25) {
+    return 'text-slate-500'
+  }
+  if (driftDollar >= 0) {
+    return 'text-rose-300'
+  }
+  return 'text-sky-300'
+}
+
+function driftDollarSummaryLabel(driftDollar: number): string {
+  if (Math.abs(driftDollar) <= 25) {
+    return 'On target'
+  }
+  return formatSignedCurrency(driftDollar)
 }

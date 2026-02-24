@@ -8,7 +8,7 @@ import {
   isPayloadChanged,
   toPayload,
   validatePayload,
-} from '@/components/ticker-taxonomy-table/ticker-taxonomy-table-state-logic'
+} from '@/components/tagging/helpers/ticker-taxonomy-table-state-logic'
 
 type ChangedTickerTaxonomyRow = {
   row: TickerTaxonomyItem

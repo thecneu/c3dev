@@ -5,13 +5,17 @@ import { type UseMutationResult, type UseQueryResult, useMutation, useQuery, use
 import {
   type ImportOwnerPayload,
   type ImportPreviewResponse,
+  type PortfolioSliceTarget,
+  type PortfolioTargetsData,
   type PortfolioViewData,
   type PriceItem,
   type TickerTaxonomyData,
   type UpdateTickerTaxonomyPayload,
+  type UpsertPortfolioTargetPayload,
 } from '@/api/types'
 import { importOwnerRows, previewOwnerImport } from '@/api/import'
 import { fetchPortfolioView, fetchPrices } from '@/api/portfolio'
+import { fetchPortfolioTargets, upsertPortfolioTarget } from '@/api/targets'
 import {
   createTheme,
   deleteTheme,
@@ -25,6 +29,7 @@ import {
   getFastRetryDelayMs,
   mergePriceMaps,
 } from '@/lib/failed-price-retry'
+import { type AccountType, type OwnerId } from '@/lib/model'
 import { queryKeys } from '@/lib/query-keys'
 
 export function usePortfolioViewQuery(): UseQueryResult<PortfolioViewData, Error> {
@@ -39,6 +44,14 @@ export function useTickerTaxonomyQuery(): UseQueryResult<TickerTaxonomyData, Err
   return useQuery<TickerTaxonomyData, Error>({
     queryKey: queryKeys.tickerTaxonomy(),
     queryFn: fetchTickerTaxonomy,
+    staleTime: 30_000,
+  })
+}
+
+export function usePortfolioTargetsQuery(): UseQueryResult<PortfolioTargetsData, Error> {
+  return useQuery<PortfolioTargetsData, Error>({
+    queryKey: queryKeys.portfolioTargets(),
+    queryFn: fetchPortfolioTargets,
     staleTime: 30_000,
   })
 }
@@ -292,6 +305,35 @@ export function useDeleteThemeMutation(): UseMutationResult<void, Error, { theme
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
+    },
+  })
+}
+
+export function useUpsertPortfolioTargetMutation(): UseMutationResult<
+  PortfolioSliceTarget,
+  Error,
+  {
+    owner: OwnerId
+    accountType: AccountType
+    payload: UpsertPortfolioTargetPayload
+  }
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation<
+    PortfolioSliceTarget,
+    Error,
+    {
+      owner: OwnerId
+      accountType: AccountType
+      payload: UpsertPortfolioTargetPayload
+    }
+  >({
+    mutationFn: async ({ owner, accountType, payload }) => {
+      return upsertPortfolioTarget(owner, accountType, payload)
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.portfolioTargets() })
     },
   })
 }

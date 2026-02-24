@@ -31,18 +31,8 @@ export function readPortfolioFilterQuery(search: string): PortfolioFilterQuerySt
   const normalizedAccounts = normalizeAccountSelection(accountParam.tokens)
 
   return {
-    owners:
-      normalizedOwners.length > 0
-        ? normalizedOwners
-        : ownerParam.hasKey && !ownerParam.hasAnyNonEmptyToken
-          ? []
-          : [DEFAULT_OWNER],
-    accounts:
-      normalizedAccounts.length > 0
-        ? normalizedAccounts
-        : accountParam.hasKey && !accountParam.hasAnyNonEmptyToken
-          ? []
-          : [...ACCOUNT_TYPES],
+    owners: resolveOwnersSelection(normalizedOwners, ownerParam),
+    accounts: resolveAccountsSelection(normalizedAccounts, accountParam),
     sort: {
       key: sortKey,
       direction: sortDirection,
@@ -191,4 +181,24 @@ function isSortToken(value: string): value is SortToken {
 
 function isSortDirection(value: string): value is SortDirection {
   return value === 'asc' || value === 'desc'
+}
+
+function resolveOwnersSelection(normalizedOwners: OwnerId[], ownerParam: ParamState): OwnerId[] {
+  if (normalizedOwners.length > 0) {
+    return normalizedOwners
+  }
+  if (ownerParam.hasKey && !ownerParam.hasAnyNonEmptyToken) {
+    return []
+  }
+  return [DEFAULT_OWNER]
+}
+
+function resolveAccountsSelection(normalizedAccounts: AccountType[], accountParam: ParamState): AccountType[] {
+  if (normalizedAccounts.length > 0) {
+    return normalizedAccounts
+  }
+  if (accountParam.hasKey && !accountParam.hasAnyNonEmptyToken) {
+    return []
+  }
+  return [...ACCOUNT_TYPES]
 }

@@ -1,8 +1,8 @@
 import { useCallback } from 'react'
 import { type UpdateTickerTaxonomyPayload } from '@/api/types'
 import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
-import { TickerTaxonomyRow } from '@/components/ticker-taxonomy-table/ticker-taxonomy-row'
-import { useTickerTaxonomyTableState } from '@/components/ticker-taxonomy-table/use-ticker-taxonomy-table-state'
+import { TickerTaxonomyRow } from '@/components/tagging/ticker-taxonomy-row'
+import { useTickerTaxonomyTableState } from '@/components/tagging/helpers/use-ticker-taxonomy-table-state'
 import { Button } from '@/components/ui/button'
 
 type TickerTaxonomyTableProps = {
@@ -37,6 +37,7 @@ export function TickerTaxonomyTable({
   const handleSaveAllClick = useCallback(() => {
     void onSaveAll()
   }, [onSaveAll])
+  const saveAllLabel = getSaveAllLabel(isSavingAll, changedCount)
 
   if (displayRows.length === 0) {
     return (
@@ -58,7 +59,7 @@ export function TickerTaxonomyTable({
           type='button'
           variant='outline'
         >
-          {isSavingAll ? 'Saving all...' : changedCount > 0 ? `Save All (${changedCount})` : 'Save All'}
+          {saveAllLabel}
         </Button>
       </div>
       <div className='overflow-x-auto'>
@@ -96,4 +97,14 @@ export function TickerTaxonomyTable({
       </div>
     </section>
   )
+}
+
+function getSaveAllLabel(isSavingAll: boolean, changedCount: number): string {
+  if (isSavingAll) {
+    return 'Saving all...'
+  }
+  if (changedCount > 0) {
+    return `Save All (${changedCount})`
+  }
+  return 'Save All'
 }

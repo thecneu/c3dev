@@ -70,3 +70,21 @@ export type UpdateTickerTaxonomyPayload = {
   strategyBucket: StrategyBucket | null
   themeId: number | null
 }
+
+export type PortfolioSliceTarget = {
+  owner: OwnerId
+  accountType: 'tax' | 'trad' | 'roth'
+  cashTargetPct: number
+  coreTargetPct: number
+  growthTargetPct: number
+}
+
+export type PortfolioTargetsData = {
+  targets: PortfolioSliceTarget[]
+}
+
+export type UpsertPortfolioTargetPayload = {
+  cashTargetPct: number
+  coreTargetPct: number
+  growthTargetPct: number
+}

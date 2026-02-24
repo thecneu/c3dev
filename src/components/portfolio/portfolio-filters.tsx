@@ -5,7 +5,7 @@ import { type AccountType, OWNERS, type OwnerId } from '@/lib/model'
 import {
   MultiSelectDropdown,
   type MultiSelectOption,
-} from '@/components/multi-select-dropdown/multi-select-dropdown'
+} from '@/components/multi-select-dropdown'
 
 type PortfolioFiltersProps = {
   selectedOwners: OwnerId[]
