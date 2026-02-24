@@ -58,8 +58,13 @@ export function MultiSelectDropdown({
   )
 
   const handleSelectAll = useCallback(() => {
+    if (selectedIds.length === options.length) {
+      onChange([])
+      return
+    }
+
     onChange(options.map((option) => option.id))
-  }, [onChange, options])
+  }, [onChange, options, selectedIds.length])
 
   useEffect(() => {
     if (!isOpen) {
@@ -91,32 +96,53 @@ export function MultiSelectDropdown({
   }, [isOpen])
 
   return (
-    <div className='relative space-y-1' ref={containerRef}>
-      <p className='text-xs text-muted-foreground'>{label}</p>
-      <Button
-        className='h-auto min-h-9 w-full justify-between rounded-md border border-input bg-background px-2 py-1.5 text-left hover:bg-muted'
-        onClick={handleToggleOpen}
-        size='sm'
-        type='button'
-        variant='ghost'
-      >
-        <span className='flex flex-wrap gap-1'>
-          {selectedOptions.map((option) => (
-            <span
-              key={option.id}
-              className='rounded border border-border bg-muted px-1.5 py-0.5 text-[0.7rem] font-medium'
+    <div className="relative" ref={containerRef}>
+      <div className="space-y-1">
+        <p className="text-muted-foreground text-xs">{label}</p>
+        <Button
+          className="border-input bg-background hover:bg-muted h-auto min-h-9 w-full justify-between rounded-md border px-2 py-1.5 text-left"
+          onClick={handleToggleOpen}
+          size="sm"
+          type="button"
+          variant="ghost"
+        >
+          <span className="flex min-h-5 flex-wrap items-center gap-1">
+            {selectedOptions.length === 0 ? (
+              <span className="text-muted-foreground text-xs">None selected</span>
+            ) : (
+              selectedOptions.map((option) => (
+                <span
+                  key={option.id}
+                  className="border-border bg-muted rounded border px-1.5 py-0.5 text-[0.7rem] font-medium"
+                >
+                  {option.label}
+                </span>
+              ))
+            )}
+          </span>
+          <span className="text-muted-foreground">
+            <svg
+              aria-hidden="true"
+              className={cn('h-3 w-3 transition-transform', isOpen ? 'rotate-180' : '')}
+              fill="none"
+              viewBox="0 0 24 24"
             >
-              {option.label}
-            </span>
-          ))}
-        </span>
-        <span className='text-xs text-muted-foreground'>{isOpen ? '▲' : '▼'}</span>
-      </Button>
+              <path
+                d="m6 9 6 6 6-6"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.75"
+              />
+            </svg>
+          </span>
+        </Button>
+      </div>
 
       {isOpen ? (
-        <Card className='absolute z-30 mt-1 w-full border-border bg-background shadow-lg'>
-          <CardContent className='space-y-2 p-2'>
-            <div className='grid gap-1'>
+        <Card className="border-border bg-background absolute top-full left-0 z-30 mt-2 w-full shadow-lg">
+          <CardContent className="space-y-2 p-2">
+            <div className="grid gap-1">
               {options.map((option) => {
                 const isSelected = selectedIds.includes(option.id)
                 return (
@@ -130,22 +156,22 @@ export function MultiSelectDropdown({
                     )}
                     data-option-id={option.id}
                     onClick={handleToggleOption}
-                    type='button'
+                    type="button"
                   >
                     <span>{option.label}</span>
-                    <span className='text-[0.7rem]'>{isSelected ? '✓' : '○'}</span>
+                    <span className="text-[0.7rem]">{isSelected ? '✓' : '○'}</span>
                   </button>
                 )
               })}
             </div>
             <Button
-              className='h-7 w-full rounded-md border border-input text-xs'
+              className="border-input h-7 w-full rounded-md border text-xs"
               onClick={handleSelectAll}
-              size='sm'
-              type='button'
-              variant='ghost'
+              size="sm"
+              type="button"
+              variant="ghost"
             >
-              Select All
+              {selectedIds.length === options.length ? 'Select None' : 'Select All'}
             </Button>
           </CardContent>
         </Card>

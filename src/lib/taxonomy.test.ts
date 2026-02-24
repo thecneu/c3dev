@@ -103,7 +103,12 @@ describe('buildTaxonomyBreakdown', () => {
     expect(result.typeTotals.unclassified).toBe(10)
     expect(result.strategyTotals.core).toBe(300)
     expect(result.strategyTotals.growth).toBe(100)
-    expect(result.strategyTotals.unclassified).toBe(110)
+    expect(result.strategyTotals.unclassified).toBe(10)
+    expect(
+      result.strategyTotals.core +
+        result.strategyTotals.growth +
+        result.strategyTotals.unclassified,
+    ).toBe(410)
   })
 
   it('builds core and growth breakdown sections', () => {

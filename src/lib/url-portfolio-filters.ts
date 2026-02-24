@@ -20,16 +20,29 @@ export type PortfolioFilterQueryState = {
 
 export function readPortfolioFilterQuery(search: string): PortfolioFilterQueryState {
   const searchParams = new URLSearchParams(search)
-  const ownerTokens = readParamTokens(searchParams, OWNERS_PARAM_KEY)
-  const accountTokens = readParamTokens(searchParams, ACCOUNTS_PARAM_KEY)
+  const ownerParam = readParamState(searchParams, OWNERS_PARAM_KEY)
+  const accountParam = readParamState(searchParams, ACCOUNTS_PARAM_KEY)
   const sortTokens = readParamTokens(searchParams, SORT_PARAM_KEY)
   const directionTokens = readParamTokens(searchParams, DIRECTION_PARAM_KEY)
   const sortKey = sanitizeSortKey(sortTokens)
   const sortDirection = sanitizeSortDirection(directionTokens, sortKey)
 
+  const normalizedOwners = normalizeOwnerSelection(ownerParam.tokens)
+  const normalizedAccounts = normalizeAccountSelection(accountParam.tokens)
+
   return {
-    owners: sanitizeOwnerSelection(ownerTokens),
-    accounts: sanitizeAccountSelection(accountTokens),
+    owners:
+      normalizedOwners.length > 0
+        ? normalizedOwners
+        : ownerParam.hasKey && !ownerParam.hasAnyNonEmptyToken
+          ? []
+          : [DEFAULT_OWNER],
+    accounts:
+      normalizedAccounts.length > 0
+        ? normalizedAccounts
+        : accountParam.hasKey && !accountParam.hasAnyNonEmptyToken
+          ? []
+          : [...ACCOUNT_TYPES],
     sort: {
       key: sortKey,
       direction: sortDirection,
@@ -38,8 +51,8 @@ export function readPortfolioFilterQuery(search: string): PortfolioFilterQuerySt
 }
 
 export function writePortfolioFilterQuery(state: PortfolioFilterQueryState): string {
-  const owners = sanitizeOwnerSelection(state.owners)
-  const accounts = sanitizeAccountSelection(state.accounts)
+  const owners = normalizeOwnerSelection(state.owners)
+  const accounts = normalizeAccountSelection(state.accounts)
   const sortKey = sanitizeSortKey([toSortToken(state.sort.key)])
   const sortDirection = sanitizeSortDirection([state.sort.direction], sortKey)
   return `${OWNERS_PARAM_KEY}=${owners.map(encodeURIComponent).join(',')}&${ACCOUNTS_PARAM_KEY}=${accounts
@@ -75,22 +88,42 @@ function readParamTokens(searchParams: URLSearchParams, key: string): string[] {
   )
 }
 
-function sanitizeOwnerSelection(values: readonly string[]): OwnerId[] {
+function normalizeOwnerSelection(values: readonly string[]): OwnerId[] {
   const selectedOwners = new Set(values.filter(isOwnerId))
-  const orderedOwners = OWNERS.filter((owner) => selectedOwners.has(owner))
-  if (orderedOwners.length === 0) {
-    return [DEFAULT_OWNER]
-  }
-  return orderedOwners
+  return OWNERS.filter((owner) => selectedOwners.has(owner))
 }
 
-function sanitizeAccountSelection(values: readonly string[]): AccountType[] {
+function normalizeAccountSelection(values: readonly string[]): AccountType[] {
   const selectedAccounts = new Set(values.filter(isAccountType))
-  const orderedAccounts = ACCOUNT_TYPES.filter((accountType) => selectedAccounts.has(accountType))
-  if (orderedAccounts.length === 0) {
-    return [...ACCOUNT_TYPES]
+  return ACCOUNT_TYPES.filter((accountType) => selectedAccounts.has(accountType))
+}
+
+type ParamState = {
+  hasKey: boolean
+  tokens: string[]
+  hasAnyNonEmptyToken: boolean
+}
+
+function readParamState(searchParams: URLSearchParams, key: string): ParamState {
+  const hasKey = searchParams.has(key)
+  const rawValues = searchParams.getAll(key)
+  const tokens = rawValues.flatMap((rawValue) =>
+    rawValue
+      .split(',')
+      .map((entry) => entry.trim().toLowerCase())
+      .filter((entry) => entry.length > 0),
+  )
+  const hasAnyNonEmptyToken = rawValues.some((rawValue) =>
+    rawValue
+      .split(',')
+      .some((entry) => entry.trim().length > 0),
+  )
+
+  return {
+    hasKey,
+    tokens,
+    hasAnyNonEmptyToken,
   }
-  return orderedAccounts
 }
 
 function isOwnerId(value: string): value is OwnerId {

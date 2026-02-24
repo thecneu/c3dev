@@ -93,14 +93,17 @@ export function buildTaxonomyBreakdown({
     }
 
     const value = row.totalDollar
-    const taxonomy = taxonomyByTicker[row.ticker]
-    const assetType = row.isCash ? null : taxonomy?.assetType ?? null
-    const strategy = row.isCash ? null : taxonomy?.strategyBucket ?? null
-    const normalizedTheme = normalizeThemeName(taxonomy?.themeName)
-
     if (row.isCash) {
       typeTotals.cash += value
-    } else if (assetType === 'etf') {
+      continue
+    }
+
+    const taxonomy = taxonomyByTicker[row.ticker]
+    const assetType = taxonomy?.assetType ?? null
+    const strategy = taxonomy?.strategyBucket ?? null
+    const normalizedTheme = normalizeThemeName(taxonomy?.themeName)
+
+    if (assetType === 'etf') {
       typeTotals.etf += value
     } else if (assetType === 'stock') {
       typeTotals.stock += value
@@ -134,8 +137,10 @@ export function buildTaxonomyBreakdown({
         growthBreakdown.growthStock += value
       }
 
-      const growthThemeName = taxonomy?.themeName?.trim() || 'Unclassified'
-      growthThemeTotals.set(growthThemeName, (growthThemeTotals.get(growthThemeName) ?? 0) + value)
+      const growthThemeName = taxonomy?.themeName?.trim()
+      if (growthThemeName) {
+        growthThemeTotals.set(growthThemeName, (growthThemeTotals.get(growthThemeName) ?? 0) + value)
+      }
       continue
     }
 

@@ -49,7 +49,7 @@ export function TaggingPage() {
   }, [importMutation])
 
   return (
-    <main className="mx-auto max-w-5xl space-y-5 px-4 py-5">
+    <main className="mx-auto w-full max-w-[100rem] space-y-5 px-6 py-5">
       <header className="space-y-1">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl font-semibold">Tagging</h1>

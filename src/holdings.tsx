@@ -12,6 +12,7 @@ import {
 } from '@/components/taxonomy-summary/taxonomy-summary'
 import { Button } from '@/components/ui/button'
 import { GearIcon } from '@/components/ui/gear-icon'
+import { RetryIcon } from '@/components/ui/retry-icon'
 import { usePortfolioFilterUrlState } from '@/helpers/portfolio-filter-url'
 import {
   useFailedPriceRetryCoordinator,
@@ -89,45 +90,41 @@ export function HomePage() {
     [tableRowsResult.rows, tickerTaxonomyQuery.data?.tickers],
   )
 
-  const {
-    live: livePriceCount,
-    stale: stalePriceCount,
-    error: errorPriceCount,
-    total: totalPriceCount,
-  } = buildPriceStats(failedPriceRetry.prices)
-  const priceRetryStatusText = buildPriceRetryStatusText({
-    failedCount: failedPriceRetry.failedCount,
-    isCapped: failedPriceRetry.isCapped,
-    isRetrying: failedPriceRetry.isRetrying,
-    maxRetries: failedPriceRetry.maxRetries,
-    nextRetryDelayMs: failedPriceRetry.nextRetryDelayMs,
-    retriesCompleted: failedPriceRetry.retriesCompleted,
-  })
-
   const handlePortfolioRetry = useCallback(() => {
     void portfolioViewQuery.refetch()
   }, [portfolioViewQuery])
   const handleTickerTaxonomyRetry = useCallback(() => {
     void tickerTaxonomyQuery.refetch()
   }, [tickerTaxonomyQuery])
-  const handlePricesRetry = useCallback(() => {
-    void pricesQuery.refetch()
-  }, [pricesQuery])
-  const { retryFailedNow } = failedPriceRetry
-  const handleRetryFailedQuotes = useCallback(() => {
-    void retryFailedNow()
-  }, [retryFailedNow])
+  const handleForceRetryQuotes = useCallback(() => {
+    void failedPriceRetry.retryFailedNow()
+  }, [failedPriceRetry])
+  const canForceRetryQuotes =
+    failedPriceRetry.isCapped && failedPriceRetry.failedCount > 0
 
   return (
-    <main className="mx-auto max-w-6xl space-y-5 px-4 py-5">
+    <main className="mx-auto w-full max-w-[100rem] space-y-5 px-6 py-5">
       <header className="space-y-1">
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold">Phase 0.2 - Portfolio Workspace</h1>
+          <h1 className="text-xl font-semibold">Portfolio</h1>
           <div className="flex items-center gap-2">
             <Button asChild size="sm" variant="outline">
               <Link to="/design-v0">Open V0 Design Baseline</Link>
             </Button>
-            <Button asChild size="sm" variant="outline">
+            {canForceRetryQuotes ? (
+              <Button
+                aria-label="Force retry failed quotes"
+                className="h-9 w-9 p-0"
+                onClick={handleForceRetryQuotes}
+                size="sm"
+                title={`Retry ${failedPriceRetry.failedCount} failed quote${failedPriceRetry.failedCount === 1 ? '' : 's'}`}
+                type="button"
+                variant="outline"
+              >
+                <RetryIcon />
+              </Button>
+            ) : null}
+            <Button asChild className="h-9 w-9 p-0" size="sm" variant="outline">
               <Link aria-label="Open tagging workspace" to="/tagging">
                 <GearIcon />
               </Link>
@@ -161,144 +158,33 @@ export function HomePage() {
             onOwnersChange={setSelectedOwners}
           />
 
-          <HoldingsTable
-            onSortChange={setTableSort}
-            rows={tableRowsResult.rows}
-            selectedTotalDollar={tableRowsResult.selectedTotalDollar}
-            sort={tableSort}
-          />
-
-          {tickerTaxonomyQuery.isLoading ? <TaxonomySummarySkeleton /> : null}
-
-          {tickerTaxonomyQuery.error ? (
-            <QueryError
-              title="Failed to load taxonomy breakdown"
-              message={tickerTaxonomyQuery.error.message}
-              onRetry={handleTickerTaxonomyRetry}
+          <section className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_30rem]">
+            <HoldingsTable
+              onSortChange={setTableSort}
+              rows={tableRowsResult.rows}
+              selectedTotalDollar={tableRowsResult.selectedTotalDollar}
+              sort={tableSort}
             />
-          ) : null}
 
-          {!tickerTaxonomyQuery.isLoading && !tickerTaxonomyQuery.error ? (
-            <TaxonomySummary breakdown={taxonomyBreakdown} />
-          ) : null}
+            <aside className="space-y-4">
+              {tickerTaxonomyQuery.isLoading ? <TaxonomySummarySkeleton /> : null}
 
-          {tickers.length > 0 ? (
-            <PriceStatusBanner
-              failedCount={failedPriceRetry.failedCount}
-              errorCount={errorPriceCount}
-              isFetching={pricesQuery.isFetching}
-              isRetrying={failedPriceRetry.isRetrying}
-              liveCount={livePriceCount}
-              onRetry={handleRetryFailedQuotes}
-              retryStatusText={priceRetryStatusText}
-              staleCount={stalePriceCount}
-              totalCount={totalPriceCount}
-            />
-          ) : null}
+              {tickerTaxonomyQuery.error ? (
+                <QueryError
+                  title="Failed to load taxonomy breakdown"
+                  message={tickerTaxonomyQuery.error.message}
+                  onRetry={handleTickerTaxonomyRetry}
+                />
+              ) : null}
 
-          {pricesQuery.error ? (
-            <QueryError
-              title="Failed to load prices"
-              message={pricesQuery.error.message}
-              onRetry={handlePricesRetry}
-              isRetrying={pricesQuery.isFetching}
-            />
-          ) : null}
+              {!tickerTaxonomyQuery.isLoading && !tickerTaxonomyQuery.error ? (
+                <TaxonomySummary breakdown={taxonomyBreakdown} />
+              ) : null}
+            </aside>
+          </section>
+
         </>
       ) : null}
     </main>
   )
-}
-
-type PriceStatusBannerProps = {
-  errorCount: number
-  failedCount: number
-  isFetching: boolean
-  isRetrying: boolean
-  liveCount: number
-  onRetry: () => void
-  retryStatusText: string | null
-  staleCount: number
-  totalCount: number
-}
-
-function PriceStatusBanner({
-  errorCount,
-  failedCount,
-  isFetching,
-  isRetrying,
-  liveCount,
-  onRetry,
-  retryStatusText,
-  staleCount,
-  totalCount,
-}: PriceStatusBannerProps) {
-  return (
-    <section className="border-border text-muted-foreground rounded-md border p-3 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p>
-          Prices ({totalCount}): live {liveCount}, stale {staleCount}, errors {errorCount}
-          {isFetching ? ' - refreshing...' : null}
-          {retryStatusText ? ` - ${retryStatusText}` : null}
-        </p>
-        {failedCount > 0 ? (
-          <Button disabled={isRetrying} onClick={onRetry} size="sm" type="button" variant="outline">
-            {isRetrying ? 'Retrying failed...' : 'Retry failed now'}
-          </Button>
-        ) : null}
-      </div>
-    </section>
-  )
-}
-
-type PriceStats = {
-  live: number
-  stale: number
-  error: number
-  total: number
-}
-
-function buildPriceStats(
-  prices: Record<string, { source: 'live' | 'stale' | 'error' }> | undefined,
-): PriceStats {
-  const entries = Object.values(prices ?? {})
-  return {
-    live: entries.filter((entry) => entry.source === 'live').length,
-    stale: entries.filter((entry) => entry.source === 'stale').length,
-    error: entries.filter((entry) => entry.source === 'error').length,
-    total: entries.length,
-  }
-}
-
-type PriceRetryStatusParams = {
-  failedCount: number
-  isCapped: boolean
-  isRetrying: boolean
-  maxRetries: number
-  nextRetryDelayMs: number | null
-  retriesCompleted: number
-}
-
-function buildPriceRetryStatusText({
-  failedCount,
-  isCapped,
-  isRetrying,
-  maxRetries,
-  nextRetryDelayMs,
-  retriesCompleted,
-}: PriceRetryStatusParams): string | null {
-  if (isRetrying) {
-    return `Auto-retrying failed quotes now (${retriesCompleted + 1}/${maxRetries})`
-  }
-
-  if (nextRetryDelayMs !== null && failedCount > 0) {
-    const seconds = Math.ceil(nextRetryDelayMs / 1000)
-    return `Retrying failed quotes in ${seconds}s (${retriesCompleted + 1}/${maxRetries})`
-  }
-
-  if (isCapped && failedCount > 0) {
-    return 'Some quotes are still unavailable; auto-retry is paused until the normal 10-minute refresh.'
-  }
-
-  return null
 }

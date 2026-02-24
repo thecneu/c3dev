@@ -57,14 +57,22 @@ describe('url portfolio filters', () => {
     ).toBe('owners=me,wife&accounts=tax,roth&sort=day&direction=desc')
   })
 
-  it('writes me as default owner when owner selection is empty', () => {
+  it('writes explicit empty owner selection when owner list is empty', () => {
     expect(
       writePortfolioFilterQuery({
         owners: [],
         accounts: ['tax', 'trad', 'roth'],
         sort: { key: 'totalDollar', direction: 'desc' },
       }),
-    ).toBe('owners=me&accounts=tax,trad,roth&sort=total&direction=desc')
+    ).toBe('owners=&accounts=tax,trad,roth&sort=total&direction=desc')
+  })
+
+  it('preserves explicit empty owners/accounts in query state', () => {
+    expect(readPortfolioFilterQuery('?owners=&accounts=&sort=total&direction=desc')).toEqual({
+      owners: [],
+      accounts: [],
+      sort: { key: 'totalDollar', direction: 'desc' },
+    })
   })
 
   it('merges filter params while preserving unrelated query params', () => {
