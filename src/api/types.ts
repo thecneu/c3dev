@@ -1,0 +1,72 @@
+import { type OwnerId } from '@/lib/model'
+import { type PortfolioPosition } from '@/lib/portfolio-view'
+import {
+  type StrategyBucket,
+  type TaxonomyAssetType,
+  type ThemeOption,
+  type TickerTaxonomyItem,
+} from '@/lib/taxonomy'
+
+export type PortfolioViewData = {
+  positions: PortfolioPosition[]
+}
+
+export type PriceItem = {
+  symbol: string
+  price: number | null
+  dayChangePercent: number | null
+  asOfIso: string | null
+  source: 'live' | 'stale' | 'error'
+  error: string | null
+}
+
+export type ImportOwnerPayload = {
+  owner: OwnerId
+  sourceFileName: string
+  importedAtIso: string
+  rows: BackendImportedHoldingRow[]
+}
+
+export type BackendImportedHoldingRow = {
+  ticker: string
+  taxShares: number | null
+  tradShares: number | null
+  rothShares: number | null
+  taxCash: number | null
+  tradCash: number | null
+  rothCash: number | null
+}
+
+export type ImportPreviewAccountBreakdown = {
+  accountType: 'tax' | 'trad' | 'roth'
+  rowCount: number
+  totalReportedValue: number
+  cashTotalDollar: number
+  nonCashTotalDollar: number
+}
+
+export type ImportPreviewSummary = {
+  owner: OwnerId
+  parsedRowCount: number
+  uniqueTickerCount: number
+  currentDbRowsToReplace: number
+  currentDbRowsByAccount: Record<'tax' | 'trad' | 'roth', number>
+  accountBreakdown: ImportPreviewAccountBreakdown[]
+}
+
+export type ImportPreviewResponse = {
+  summary: ImportPreviewSummary
+  sampleRows: BackendImportedHoldingRow[]
+}
+
+export type TickerTaxonomyData = {
+  tickers: TickerTaxonomyItem[]
+  buckets: StrategyBucket[]
+  themes: ThemeOption[]
+}
+
+export type UpdateTickerTaxonomyPayload = {
+  assetType: TaxonomyAssetType | null
+  strategyBucket: StrategyBucket | null
+  themeId: number | null
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { type PriceItem } from '@/adapters/backend-api'
+import { type PriceItem } from '@/api/types'
 
 import {
   FAST_RETRY_DELAYS_MS,

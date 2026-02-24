@@ -1,6 +1,6 @@
-import { type ImportPreviewResponse } from '@/adapters/backend-api'
+import { type ImportPreviewResponse } from '@/api/types'
 
-interface ImportPreviewProps {
+type ImportPreviewProps = {
   preview: ImportPreviewResponse
   warnings: string[]
 }

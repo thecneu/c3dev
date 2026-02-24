@@ -1,7 +1,7 @@
-import { type PriceItem } from '@/adapters/backend-api'
+import { type PriceItem } from '@/api/types'
 import { type PortfolioTableRow } from '@/lib/tables'
 
-interface PortfolioTableProps {
+type PortfolioTableProps = {
   title: string
   portfolioTotalDollar: number
   rows: PortfolioTableRow[]

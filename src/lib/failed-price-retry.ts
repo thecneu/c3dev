@@ -1,4 +1,4 @@
-import { type PriceItem } from '@/adapters/backend-api'
+import { type PriceItem } from '@/api/types'
 
 export const FAST_RETRY_DELAYS_MS = [10_000, 15_000, 45_000, 60_000] as const
 

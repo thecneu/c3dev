@@ -1,4 +1,4 @@
-import { type UpdateTickerTaxonomyPayload } from '@/adapters/backend-api'
+import { type UpdateTickerTaxonomyPayload } from '@/api/types'
 import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
 
 export function compareTickerRowsByStrategyThemeTicker(

@@ -33,13 +33,13 @@ type LayoutId =
   | 'layout-09'
   | 'layout-10'
 
-interface LayoutOption {
+type LayoutOption = {
   id: LayoutId
   label: string
   description: string
 }
 
-interface HoldingRow {
+type HoldingRow = {
   ticker: string
   owner: string
   accountType: string

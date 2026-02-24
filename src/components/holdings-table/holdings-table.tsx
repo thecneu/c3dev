@@ -8,7 +8,7 @@ import {
 
 import { Button } from '@/components/ui/button'
 
-interface HoldingsTableProps {
+type HoldingsTableProps = {
   rows: AggregatedTableRow[]
   selectedTotalDollar: number
   sort: AggregatedTableSort
@@ -93,7 +93,7 @@ export function HoldingsTable({ rows, selectedTotalDollar, sort, onSortChange }:
   )
 }
 
-interface SortHeaderProps {
+type SortHeaderProps = {
   align: 'left' | 'right'
   currentSort: AggregatedTableSort
   label: string

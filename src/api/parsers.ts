@@ -1,0 +1,160 @@
+import { type PortfolioPosition } from '@/lib/portfolio-view'
+import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
+
+import {
+  type BackendImportedHoldingRow,
+  type ImportPreviewAccountBreakdown,
+  type ImportPreviewResponse,
+  type ImportPreviewSummary,
+  type PortfolioViewData,
+  type PriceItem,
+  type TickerTaxonomyData,
+} from './types'
+import {
+  readAccountType,
+  readArray,
+  readBoolean,
+  readNumber,
+  readNumberOrNull,
+  readOwnerId,
+  readPositiveNumber,
+  readPositiveNumberOrNull,
+  readPriceSource,
+  readRecord,
+  readStrategyBucket,
+  readStrategyBucketOrNull,
+  readString,
+  readStringOrNull,
+  readTaxonomyAssetTypeOrNull,
+} from './readers'
+
+type PricesResponse = {
+  prices: PriceItem[]
+}
+
+export function parsePortfolioViewData(raw: unknown): PortfolioViewData {
+  const record = readRecord(raw, 'portfolio view response')
+  const positions = readArray(record.positions, 'positions').map(parsePortfolioPosition)
+  return { positions }
+}
+
+export function parsePricesResponse(raw: unknown): PricesResponse {
+  const record = readRecord(raw, 'prices response')
+  const prices = readArray(record.prices, 'prices').map(parsePriceItem)
+  return { prices }
+}
+
+export function parseImportPreviewResponse(raw: unknown): ImportPreviewResponse {
+  const record = readRecord(raw, 'preview response')
+  const summaryRecord = readRecord(record.summary, 'preview summary')
+  const accountBreakdown = readArray(summaryRecord.accountBreakdown, 'summary.accountBreakdown').map(
+    parseImportPreviewAccountBreakdown,
+  )
+
+  const summary: ImportPreviewSummary = {
+    owner: readOwnerId(summaryRecord.owner),
+    parsedRowCount: readNumber(summaryRecord.parsedRowCount, 'summary.parsedRowCount'),
+    uniqueTickerCount: readNumber(summaryRecord.uniqueTickerCount, 'summary.uniqueTickerCount'),
+    currentDbRowsToReplace: readNumber(summaryRecord.currentDbRowsToReplace, 'summary.currentDbRowsToReplace'),
+    currentDbRowsByAccount: parseCurrentDbRowsByAccount(summaryRecord.currentDbRowsByAccount),
+    accountBreakdown,
+  }
+
+  const sampleRows = readArray(record.sampleRows, 'preview.sampleRows').map(parseImportedHoldingRow)
+
+  return {
+    summary,
+    sampleRows,
+  }
+}
+
+export function parseTickerTaxonomyData(raw: unknown): TickerTaxonomyData {
+  const record = readRecord(raw, 'ticker taxonomy response')
+  const tickers = readArray(record.tickers, 'tickerTaxonomy.tickers').map(parseTickerTaxonomyItem)
+  const buckets = readArray(record.buckets, 'tickerTaxonomy.buckets').map(readStrategyBucket)
+  const themes = readArray(record.themes, 'tickerTaxonomy.themes').map(parseThemeOption)
+
+  return {
+    tickers,
+    buckets,
+    themes,
+  }
+}
+
+export function parseTickerTaxonomyItem(raw: unknown): TickerTaxonomyItem {
+  const record = readRecord(raw, 'ticker taxonomy item')
+  return {
+    ticker: readString(record.ticker, 'tickerTaxonomyItem.ticker'),
+    isCash: readBoolean(record.isCash, 'tickerTaxonomyItem.isCash'),
+    assetType: readTaxonomyAssetTypeOrNull(record.assetType),
+    strategyBucket: readStrategyBucketOrNull(record.strategyBucket),
+    themeId: readPositiveNumberOrNull(record.themeId, 'tickerTaxonomyItem.themeId'),
+    themeName: readStringOrNull(record.themeName, 'tickerTaxonomyItem.themeName'),
+  }
+}
+
+export function parseThemeOption(raw: unknown): ThemeOption {
+  const record = readRecord(raw, 'theme option')
+  return {
+    id: readPositiveNumber(record.id, 'theme.id'),
+    name: readString(record.name, 'theme.name'),
+    isSystem: readBoolean(record.isSystem, 'theme.isSystem'),
+  }
+}
+
+function parsePortfolioPosition(raw: unknown): PortfolioPosition {
+  const record = readRecord(raw, 'position')
+  return {
+    owner: readOwnerId(record.owner),
+    accountType: readAccountType(record.accountType),
+    ticker: readString(record.ticker, 'position.ticker'),
+    shares: readNumberOrNull(record.shares, 'position.shares'),
+    cashDollar: readNumberOrNull(record.cashDollar, 'position.cashDollar'),
+    isCash: readBoolean(record.isCash, 'position.isCash'),
+  }
+}
+
+function parsePriceItem(raw: unknown): PriceItem {
+  const record = readRecord(raw, 'price item')
+  return {
+    symbol: readString(record.symbol, 'price.symbol'),
+    price: readNumberOrNull(record.price, 'price.price'),
+    dayChangePercent: readNumberOrNull(record.dayChangePercent, 'price.dayChangePercent'),
+    asOfIso: readStringOrNull(record.asOfIso, 'price.asOfIso'),
+    source: readPriceSource(record.source),
+    error: readStringOrNull(record.error, 'price.error'),
+  }
+}
+
+function parseImportPreviewAccountBreakdown(raw: unknown): ImportPreviewAccountBreakdown {
+  const record = readRecord(raw, 'account breakdown')
+  return {
+    accountType: readAccountType(record.accountType),
+    rowCount: readNumber(record.rowCount, 'accountBreakdown.rowCount'),
+    totalReportedValue: readNumber(record.totalReportedValue, 'accountBreakdown.totalReportedValue'),
+    cashTotalDollar: readNumber(record.cashTotalDollar, 'accountBreakdown.cashTotalDollar'),
+    nonCashTotalDollar: readNumber(record.nonCashTotalDollar, 'accountBreakdown.nonCashTotalDollar'),
+  }
+}
+
+function parseCurrentDbRowsByAccount(raw: unknown): Record<'tax' | 'trad' | 'roth', number> {
+  const record = readRecord(raw, 'currentDbRowsByAccount')
+  return {
+    tax: readNumber(record.tax, 'currentDbRowsByAccount.tax'),
+    trad: readNumber(record.trad, 'currentDbRowsByAccount.trad'),
+    roth: readNumber(record.roth, 'currentDbRowsByAccount.roth'),
+  }
+}
+
+function parseImportedHoldingRow(raw: unknown): BackendImportedHoldingRow {
+  const record = readRecord(raw, 'sample row')
+  return {
+    ticker: readString(record.ticker, 'sampleRow.ticker'),
+    taxShares: readNumberOrNull(record.taxShares, 'sampleRow.taxShares'),
+    tradShares: readNumberOrNull(record.tradShares, 'sampleRow.tradShares'),
+    rothShares: readNumberOrNull(record.rothShares, 'sampleRow.rothShares'),
+    taxCash: readNumberOrNull(record.taxCash, 'sampleRow.taxCash'),
+    tradCash: readNumberOrNull(record.tradCash, 'sampleRow.tradCash'),
+    rothCash: readNumberOrNull(record.rothCash, 'sampleRow.rothCash'),
+  }
+}

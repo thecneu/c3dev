@@ -1,15 +1,15 @@
-import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type MouseEvent, useCallback, useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 
-export interface MultiSelectOption {
+export type MultiSelectOption = {
   id: string
   label: string
 }
 
-interface MultiSelectDropdownProps {
+type MultiSelectDropdownProps = {
   label: string
   options: MultiSelectOption[]
   selectedIds: string[]
@@ -27,10 +27,7 @@ export function MultiSelectDropdown({
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement | null>(null)
 
-  const selectedOptions = useMemo(
-    () => options.filter((option) => selectedIds.includes(option.id)),
-    [options, selectedIds],
-  )
+  const selectedOptions = options.filter((option) => selectedIds.includes(option.id))
 
   const handleToggleOpen = useCallback(() => {
     setIsOpen((current) => !current)

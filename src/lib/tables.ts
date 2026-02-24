@@ -1,6 +1,6 @@
 import { ACCOUNT_TYPES, type AccountType, type HoldingsImportState, type ImportedHoldingRow, OWNERS, type OwnerId } from './model'
 
-export interface PortfolioTableRow {
+export type PortfolioTableRow = {
   ticker: string
   amount: number | null
   totalDollar: number
@@ -8,7 +8,7 @@ export interface PortfolioTableRow {
   isCash: boolean
 }
 
-export interface PortfolioTable {
+export type PortfolioTable = {
   owner: OwnerId
   type: AccountType
   title: string
@@ -17,7 +17,7 @@ export interface PortfolioTable {
   cashTotalDollar: number
 }
 
-export interface CashSummaryRow {
+export type CashSummaryRow = {
   owner: OwnerId
   type: AccountType
   title: string
@@ -25,12 +25,12 @@ export interface CashSummaryRow {
   portfolioTotalDollar: number
 }
 
-interface PortfolioViewData {
+type PortfolioViewData = {
   cashSummary: CashSummaryRow[]
   tables: PortfolioTable[]
 }
 
-interface TickerAggregate {
+type TickerAggregate = {
   ticker: string
   amount: number | null
   totalDollar: number

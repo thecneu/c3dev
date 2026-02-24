@@ -1,7 +1,7 @@
 import { type AccountType, type OwnerId } from '@/lib/model'
 import { type OwnerSummaryResult } from '@/lib/portfolio-view'
 
-interface OwnerSummaryProps {
+type OwnerSummaryProps = {
   summary: OwnerSummaryResult
 }
 

@@ -1,6 +1,6 @@
 import { type CashSummaryRow } from '@/lib/tables'
 
-interface CashSummaryTableProps {
+type CashSummaryTableProps = {
   rows: CashSummaryRow[]
 }
 

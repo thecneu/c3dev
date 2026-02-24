@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 
-interface ProgressProps {
+type ProgressProps = {
   value: number
   className?: string
 }

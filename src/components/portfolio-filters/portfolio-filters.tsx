@@ -7,7 +7,7 @@ import {
   type MultiSelectOption,
 } from '@/components/multi-select-dropdown/multi-select-dropdown'
 
-interface PortfolioFiltersProps {
+type PortfolioFiltersProps = {
   selectedOwners: OwnerId[]
   selectedAccounts: AccountType[]
   onOwnersChange: (owners: OwnerId[]) => void

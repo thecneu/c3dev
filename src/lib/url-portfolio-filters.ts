@@ -12,7 +12,7 @@ const SORT_PARAM_KEY = 'sort'
 const DIRECTION_PARAM_KEY = 'direction'
 const DEFAULT_OWNER: OwnerId = 'me'
 
-export interface PortfolioFilterQueryState {
+export type PortfolioFilterQueryState = {
   owners: OwnerId[]
   accounts: AccountType[]
   sort: AggregatedTableSort

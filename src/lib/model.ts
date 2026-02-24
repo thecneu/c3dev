@@ -6,7 +6,7 @@ export type AccountType = 'tax' | 'trad' | 'roth'
 
 export const ACCOUNT_TYPES: AccountType[] = ['tax', 'trad', 'roth']
 
-export interface ImportedHoldingRow {
+export type ImportedHoldingRow = {
   owner: OwnerId
   ticker: string
   taxShares: number | null
@@ -18,14 +18,14 @@ export interface ImportedHoldingRow {
   sourceFileName: string
 }
 
-export interface OwnerImportBundle {
+export type OwnerImportBundle = {
   owner: OwnerId
   rows: ImportedHoldingRow[]
   sourceFileName: string
   importedAtIso: string
 }
 
-export interface HoldingsImportState {
+export type HoldingsImportState = {
   bundles: Record<OwnerId, OwnerImportBundle | null>
 }
 

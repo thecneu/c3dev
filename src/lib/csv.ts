@@ -1,17 +1,17 @@
 import { type ImportedHoldingRow, type OwnerId } from './model'
 
-interface ParsedCsvTable {
+type ParsedCsvTable = {
   header: string[]
   rows: string[][]
 }
 
-interface ImportCsvParams {
+type ImportCsvParams = {
   owner: OwnerId
   fileName: string
   csvText: string
 }
 
-interface ImportCsvResult {
+type ImportCsvResult = {
   rows: ImportedHoldingRow[]
   rowWarnings: string[]
 }

@@ -2,7 +2,7 @@ import { type ChangeEventHandler, type FormEventHandler, useCallback, useState }
 
 import { OWNERS, type OwnerId } from '@/lib/model'
 
-interface OwnerImportFormProps {
+type OwnerImportFormProps = {
   hasPreview: boolean
   isConfirming: boolean
   isPreviewing: boolean

@@ -9,16 +9,16 @@ import {
   type PriceItem,
   type TickerTaxonomyData,
   type UpdateTickerTaxonomyPayload,
+} from '@/api/types'
+import { importOwnerRows, previewOwnerImport } from '@/api/import'
+import { fetchPortfolioView, fetchPrices } from '@/api/portfolio'
+import {
   createTheme,
   deleteTheme,
-  fetchPortfolioView,
-  fetchPrices,
   fetchTickerTaxonomy,
-  importOwnerRows,
-  previewOwnerImport,
   renameTheme,
   updateTickerTaxonomy,
-} from '@/adapters/backend-api'
+} from '@/api/taxonomy'
 import {
   FAST_RETRY_DELAYS_MS,
   collectFailedSymbols,
@@ -56,14 +56,14 @@ export function usePortfolioPricesQuery(
   })
 }
 
-interface FailedPriceRetryCoordinatorParams {
+type FailedPriceRetryCoordinatorParams = {
   tickers: string[]
   prices: Record<string, PriceItem> | undefined
   isBaseFetching: boolean
   baseDataUpdatedAt: number
 }
 
-interface FailedPriceRetryCoordinatorState {
+type FailedPriceRetryCoordinatorState = {
   prices: Record<string, PriceItem> | undefined
   failedSymbols: string[]
   failedCount: number
@@ -82,7 +82,7 @@ export function useFailedPriceRetryCoordinator({
   baseDataUpdatedAt,
 }: FailedPriceRetryCoordinatorParams): FailedPriceRetryCoordinatorState {
   const normalizedTickers = useMemo(() => normalizeTickers(tickers), [tickers])
-  const tickersSignature = useMemo(() => normalizedTickers.join(','), [normalizedTickers])
+  const tickersSignature = normalizedTickers.join(',')
 
   const [retryOverrides, setRetryOverrides] = useState<Record<string, PriceItem>>({})
   const [isRetrying, setIsRetrying] = useState(false)

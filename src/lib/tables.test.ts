@@ -144,7 +144,7 @@ describe('buildPortfolioViewData', () => {
   })
 })
 
-interface InputRow {
+type InputRow = {
   ticker: string
   taxShares: number | null
   tradShares: number | null
@@ -154,7 +154,7 @@ interface InputRow {
   rothCash: number | null
 }
 
-interface InputState {
+type InputState = {
   me?: InputRow[]
   wife?: InputRow[]
 }

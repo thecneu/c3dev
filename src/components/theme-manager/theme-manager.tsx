@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { type ChangeEvent } from 'react'
 
 import { type ThemeOption } from '@/lib/taxonomy'
@@ -6,7 +6,7 @@ import { type ThemeOption } from '@/lib/taxonomy'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
-interface ThemeManagerProps {
+type ThemeManagerProps = {
   themes: ThemeOption[]
   pendingAction: 'create' | 'rename' | 'delete' | null
   pendingThemeId: number | null
@@ -26,8 +26,7 @@ export function ThemeManager({
   const [newThemeName, setNewThemeName] = useState('')
   const [renameById, setRenameById] = useState<Record<number, string>>({})
   const [errorText, setErrorText] = useState<string | null>(null)
-
-  const sortedThemes = useMemo(() => [...themes].sort((left, right) => left.name.localeCompare(right.name)), [themes])
+  const sortedThemes = [...themes].sort((left, right) => left.name.localeCompare(right.name))
 
   const handleCreate = useCallback(async () => {
     const normalized = normalizeThemeName(newThemeName)
@@ -136,7 +135,7 @@ function normalizeThemeName(raw: string): string {
   return raw.trim().toLowerCase()
 }
 
-interface ThemeRowProps {
+type ThemeRowProps = {
   theme: ThemeOption
   renameValue: string
   isRenaming: boolean
@@ -156,19 +155,15 @@ function ThemeRow({
   onDelete,
 }: ThemeRowProps) {
   const isSystemTheme = theme.isSystem
-
   const handleRenameInputChange = useCallback(
     (event: ChangeEvent<HTMLInputElement>) => {
-      const { value } = event.target
-      onRenameValueChange(theme.id, value)
+      onRenameValueChange(theme.id, event.target.value)
     },
     [onRenameValueChange, theme.id],
   )
-
   const handleRenameClick = useCallback(() => {
     void onRename(theme)
   }, [onRename, theme])
-
   const handleDeleteClick = useCallback(() => {
     void onDelete(theme)
   }, [onDelete, theme])

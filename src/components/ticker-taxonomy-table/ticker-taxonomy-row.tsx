@@ -1,13 +1,13 @@
 import { useCallback } from 'react'
 import { type ChangeEvent } from 'react'
 
-import { type UpdateTickerTaxonomyPayload } from '@/adapters/backend-api'
+import { type UpdateTickerTaxonomyPayload } from '@/api/types'
 import { formatThemeDisplayName } from '@/lib/theme-label'
 import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
 
 import { Button } from '@/components/ui/button'
 
-interface TickerTaxonomyRowProps {
+type TickerTaxonomyRowProps = {
   row: TickerTaxonomyItem
   draft: UpdateTickerTaxonomyPayload
   allowedThemes: ThemeOption[]
@@ -15,8 +15,8 @@ interface TickerTaxonomyRowProps {
   isSavingRow: boolean
   isDisabled: boolean
   hasChanged: boolean
-  onAssetTypeChange: (row: TickerTaxonomyItem, draft: UpdateTickerTaxonomyPayload, value: string) => void
-  onStrategyBucketChange: (row: TickerTaxonomyItem, draft: UpdateTickerTaxonomyPayload, value: string) => void
+  onAssetTypeChange: (row: TickerTaxonomyItem, value: string) => void
+  onStrategyBucketChange: (row: TickerTaxonomyItem, value: string) => void
   onThemeChange: (row: TickerTaxonomyItem, value: string) => void
   onSave: (row: TickerTaxonomyItem) => Promise<void>
 }
@@ -35,31 +35,24 @@ export function TickerTaxonomyRow({
   onSave,
 }: TickerTaxonomyRowProps) {
   const { isCash, ticker } = row
-
   const handleAssetTypeSelect = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
-      const { value } = event.target
-      onAssetTypeChange(row, draft, value)
+      onAssetTypeChange(row, event.target.value)
     },
-    [draft, onAssetTypeChange, row],
+    [onAssetTypeChange, row],
   )
-
   const handleStrategyBucketSelect = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
-      const { value } = event.target
-      onStrategyBucketChange(row, draft, value)
+      onStrategyBucketChange(row, event.target.value)
     },
-    [draft, onStrategyBucketChange, row],
+    [onStrategyBucketChange, row],
   )
-
   const handleThemeSelect = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
-      const { value } = event.target
-      onThemeChange(row, value)
+      onThemeChange(row, event.target.value)
     },
     [onThemeChange, row],
   )
-
   const handleSaveClick = useCallback(() => {
     void onSave(row)
   }, [onSave, row])

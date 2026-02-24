@@ -1,9 +1,9 @@
-import { useMemo } from 'react'
+import { type ReactNode } from 'react'
 
 import { formatThemeDisplayName } from '@/lib/theme-label'
 import { type TaxonomyBreakdown } from '@/lib/taxonomy'
 
-interface TaxonomySummaryProps {
+type TaxonomySummaryProps = {
   breakdown: TaxonomyBreakdown
 }
 
@@ -14,57 +14,6 @@ const MONEY_FORMATTER = new Intl.NumberFormat('en-US', {
 })
 
 export function TaxonomySummary({ breakdown }: TaxonomySummaryProps) {
-  const typeRows = useMemo(
-    () => [
-      { label: 'Cash', value: breakdown.typeTotals.cash },
-      { label: 'ETF', value: breakdown.typeTotals.etf },
-      { label: 'Stock', value: breakdown.typeTotals.stock },
-      { label: 'Unclassified', value: breakdown.typeTotals.unclassified },
-    ],
-    [breakdown.typeTotals.cash, breakdown.typeTotals.etf, breakdown.typeTotals.stock, breakdown.typeTotals.unclassified],
-  )
-
-  const strategyRows = useMemo(
-    () => [
-      { label: 'Core', value: breakdown.strategyTotals.core },
-      { label: 'Growth', value: breakdown.strategyTotals.growth },
-      { label: 'Unclassified', value: breakdown.strategyTotals.unclassified },
-    ],
-    [breakdown.strategyTotals.core, breakdown.strategyTotals.growth, breakdown.strategyTotals.unclassified],
-  )
-
-  const coreRows = useMemo(
-    () => [
-      { label: 'Core ETF - Broad', value: breakdown.coreBreakdown.coreEtfBroad },
-      { label: 'Core ETF - Tech', value: breakdown.coreBreakdown.coreEtfTech },
-      { label: 'Core ETF - Unclassified', value: breakdown.coreBreakdown.coreEtfUnclassified },
-      { label: 'Core Stock', value: breakdown.coreBreakdown.coreStock },
-    ],
-    [
-      breakdown.coreBreakdown.coreEtfBroad,
-      breakdown.coreBreakdown.coreEtfTech,
-      breakdown.coreBreakdown.coreEtfUnclassified,
-      breakdown.coreBreakdown.coreStock,
-    ],
-  )
-
-  const growthTypeRows = useMemo(
-    () => [
-      { label: 'Growth ETF', value: breakdown.growthBreakdown.growthEtf },
-      { label: 'Growth Stock', value: breakdown.growthBreakdown.growthStock },
-    ],
-    [breakdown.growthBreakdown.growthEtf, breakdown.growthBreakdown.growthStock],
-  )
-
-  const growthThemeRows = useMemo(
-    () =>
-      breakdown.growthThemes.map((theme) => ({
-        label: formatThemeDisplayName(theme.name),
-        value: theme.totalDollar,
-      })),
-    [breakdown.growthThemes],
-  )
-
   return (
     <section className='space-y-3 rounded-md border border-border p-3'>
       <div>
@@ -73,48 +22,87 @@ export function TaxonomySummary({ breakdown }: TaxonomySummaryProps) {
       </div>
 
       <div className='grid gap-3 lg:grid-cols-2'>
-        <BreakdownCard rows={typeRows} title='By Type' />
+        <BreakdownCard title='By Type'>
+          <BreakdownRow label='Cash' value={breakdown.typeTotals.cash} />
+          <BreakdownRow label='ETF' value={breakdown.typeTotals.etf} />
+          <BreakdownRow label='Stock' value={breakdown.typeTotals.stock} />
+          <BreakdownRow label='Unclassified' value={breakdown.typeTotals.unclassified} />
+        </BreakdownCard>
 
-        <BreakdownCard rows={strategyRows} title='By Strategy' />
+        <BreakdownCard title='By Strategy'>
+          <BreakdownRow label='Core' value={breakdown.strategyTotals.core} />
+          <BreakdownRow label='Growth' value={breakdown.strategyTotals.growth} />
+          <BreakdownRow label='Unclassified' value={breakdown.strategyTotals.unclassified} />
+        </BreakdownCard>
 
-        <BreakdownCard rows={coreRows} title='Core Detail' />
+        <BreakdownCard title='Core Detail'>
+          <BreakdownRow label='Core ETF - Broad' value={breakdown.coreBreakdown.coreEtfBroad} />
+          <BreakdownRow label='Core ETF - Tech' value={breakdown.coreBreakdown.coreEtfTech} />
+          <BreakdownRow label='Core ETF - Unclassified' value={breakdown.coreBreakdown.coreEtfUnclassified} />
+          <BreakdownRow label='Core Stock' value={breakdown.coreBreakdown.coreStock} />
+        </BreakdownCard>
 
-        <BreakdownCard rows={growthTypeRows} title='Growth Type Split' />
+        <BreakdownCard title='Growth Type Split'>
+          <BreakdownRow label='Growth ETF' value={breakdown.growthBreakdown.growthEtf} />
+          <BreakdownRow label='Growth Stock' value={breakdown.growthBreakdown.growthStock} />
+        </BreakdownCard>
       </div>
 
-      <BreakdownCard emptyLabel='No growth positions yet.' rows={growthThemeRows} title='Growth Themes' />
+      <BreakdownCard
+        emptyLabel='No growth positions yet.'
+        isEmpty={breakdown.growthThemes.length === 0}
+        title='Growth Themes'
+      >
+        {breakdown.growthThemes.map((theme) => (
+          <BreakdownRow
+            key={theme.name}
+            label={formatThemeDisplayName(theme.name)}
+            value={theme.totalDollar}
+          />
+        ))}
+      </BreakdownCard>
     </section>
   )
 }
 
-interface BreakdownCardProps {
-  title: string
-  rows: Array<{
-    label: string
-    value: number
-  }>
+type BreakdownCardProps = {
+  children: ReactNode
   emptyLabel?: string
+  isEmpty?: boolean
+  title: string
 }
 
-function BreakdownCard({ title, rows, emptyLabel = 'No rows to show.' }: BreakdownCardProps) {
+function BreakdownCard({
+  children,
+  emptyLabel = 'No rows to show.',
+  isEmpty = false,
+  title,
+}: BreakdownCardProps) {
   return (
     <section className='rounded-md border border-border p-3'>
       <h3 className='text-sm font-semibold'>{title}</h3>
-      {rows.length === 0 ? (
+      {isEmpty ? (
         <p className='mt-2 text-sm text-muted-foreground'>{emptyLabel}</p>
       ) : (
         <table className='mt-2 w-full border-collapse text-sm'>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.label} className='border-t border-border'>
-                <td className='px-1 py-1.5'>{row.label}</td>
-                <td className='px-1 py-1.5 text-right'>{MONEY_FORMATTER.format(row.value)}</td>
-              </tr>
-            ))}
-          </tbody>
+          <tbody>{children}</tbody>
         </table>
       )}
     </section>
+  )
+}
+
+type BreakdownRowProps = {
+  label: string
+  value: number
+}
+
+function BreakdownRow({ label, value }: BreakdownRowProps) {
+  return (
+    <tr className='border-t border-border'>
+      <td className='px-1 py-1.5'>{label}</td>
+      <td className='px-1 py-1.5 text-right'>{MONEY_FORMATTER.format(value)}</td>
+    </tr>
   )
 }
 

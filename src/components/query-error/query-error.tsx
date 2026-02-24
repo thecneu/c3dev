@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 
-interface QueryErrorProps {
+type QueryErrorProps = {
   title: string
   message: string
   onRetry: () => void

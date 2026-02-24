@@ -3,13 +3,13 @@ import { type AggregatedTableRow } from '@/lib/portfolio-view'
 export type TaxonomyAssetType = 'stock' | 'etf'
 export type StrategyBucket = 'core' | 'growth'
 
-export interface ThemeOption {
+export type ThemeOption = {
   id: number
   name: string
   isSystem: boolean
 }
 
-export interface TickerTaxonomyItem {
+export type TickerTaxonomyItem = {
   ticker: string
   isCash: boolean
   assetType: TaxonomyAssetType | null
@@ -18,7 +18,7 @@ export interface TickerTaxonomyItem {
   themeName: string | null
 }
 
-export interface TaxonomyBreakdown {
+export type TaxonomyBreakdown = {
   typeTotals: {
     cash: number
     etf: number
@@ -46,7 +46,7 @@ export interface TaxonomyBreakdown {
   }>
 }
 
-interface BuildTaxonomyBreakdownParams {
+type BuildTaxonomyBreakdownParams = {
   rows: AggregatedTableRow[]
   taxonomyByTicker: Record<string, TickerTaxonomyItem>
 }
