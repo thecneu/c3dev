@@ -19,6 +19,7 @@ Begin Phase 0.5 with individual ticker targets as the next product slice, starti
 
 - Phase 0.4 shipped: per owner/account `cash/core/growth` targets with implied-target portfolio view.
 - Phase 0.5 board initialized for individual ticker-target planning and first implementation slice.
+- Shipped Phase 0.5 v1 ticker targets: account-column grouped editing with canonical `% of account` persistence and row/group save flows.
 
 ## Future Direction
 

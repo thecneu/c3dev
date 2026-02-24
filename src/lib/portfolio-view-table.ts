@@ -225,6 +225,13 @@ function resolveSortableValue(
   row: AggregatedTableRow,
   key: Exclude<AggregatedTableSortKey, 'ticker'>,
 ): number | null {
+  if (key === 'themeEtfPercent') {
+    if (row.totalDollar === null) {
+      return null
+    }
+    return normalizeSortableNumber(row.percentOfSelectedTotal)
+  }
+
   if (key === 'percentOfSelectedTotal') {
     if (row.totalDollar === null) {
       return null

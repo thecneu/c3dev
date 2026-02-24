@@ -88,3 +88,25 @@ export type UpsertPortfolioTargetPayload = {
   coreTargetPct: number
   growthTargetPct: number
 }
+
+export type TickerTargetItem = {
+  owner: OwnerId
+  accountType: 'tax' | 'trad' | 'roth'
+  ticker: string
+  targetPctOfAccount: number
+}
+
+export type TickerTargetsData = {
+  targets: TickerTargetItem[]
+}
+
+export type UpsertTickerTargetPayload = {
+  targetPctOfAccount: number
+}
+
+export type UpsertTickerTargetsBatchPayload = {
+  targets: Array<{
+    ticker: string
+    targetPctOfAccount: number
+  }>
+}

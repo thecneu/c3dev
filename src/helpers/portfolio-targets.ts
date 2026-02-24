@@ -1,5 +1,5 @@
 import { type AccountType, type OwnerId } from '@/lib/model'
-import { type PortfolioSliceTarget } from '@/api/types'
+import { type PortfolioSliceTarget, type TickerTargetItem } from '@/api/types'
 import { type OwnerSummaryResult } from '@/lib/portfolio-view'
 
 export type PortfolioSliceTotal = {
@@ -133,6 +133,60 @@ export function findPortfolioSliceTarget(
     }
   }
   return null
+}
+
+type BuildTickerTargetDollarByTickerParams = {
+  sliceTotals: PortfolioSliceTotal[]
+  tickerTargets: TickerTargetItem[]
+  selectedOwners: OwnerId[]
+  selectedAccounts: AccountType[]
+}
+
+export function buildTickerTargetDollarByTicker({
+  sliceTotals,
+  tickerTargets,
+  selectedOwners,
+  selectedAccounts,
+}: BuildTickerTargetDollarByTickerParams): Record<string, number> {
+  const selectedOwnersSet = new Set(selectedOwners)
+  const selectedAccountsSet = new Set(selectedAccounts)
+  const selectedSliceTotalsByKey = new Map<string, number>()
+
+  for (const slice of sliceTotals) {
+    if (
+      !selectedOwnersSet.has(slice.owner) ||
+      !selectedAccountsSet.has(slice.accountType) ||
+      !Number.isFinite(slice.totalDollar) ||
+      slice.totalDollar <= 0
+    ) {
+      continue
+    }
+
+    selectedSliceTotalsByKey.set(buildSliceKey(slice.owner, slice.accountType), slice.totalDollar)
+  }
+
+  const targetDollarByTicker: Record<string, number> = {}
+
+  for (const target of tickerTargets) {
+    if (
+      !selectedOwnersSet.has(target.owner) ||
+      !selectedAccountsSet.has(target.accountType) ||
+      !Number.isFinite(target.targetPctOfAccount) ||
+      target.targetPctOfAccount < 0
+    ) {
+      continue
+    }
+
+    const sliceTotal = selectedSliceTotalsByKey.get(buildSliceKey(target.owner, target.accountType)) ?? 0
+    if (sliceTotal <= 0) {
+      continue
+    }
+
+    const ticker = target.ticker.toUpperCase()
+    targetDollarByTicker[ticker] = (targetDollarByTicker[ticker] ?? 0) + target.targetPctOfAccount * sliceTotal
+  }
+
+  return targetDollarByTicker
 }
 
 function buildSliceKey(owner: OwnerId, accountType: AccountType): string {

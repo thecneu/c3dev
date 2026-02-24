@@ -19,10 +19,14 @@ from .models import (
     PricesResponse,
     ThemeOptionResponse,
     ThemeUpsertRequest,
+    TickerTargetItemResponse,
+    TickerTargetsResponse,
     TickerTaxonomyItemResponse,
     TickerTaxonomyResponse,
     UpdateTickerTaxonomyRequest,
     UpsertPortfolioTargetRequest,
+    UpsertTickerTargetRequest,
+    UpsertTickerTargetsBatchRequest,
 )
 from .prices import FinnhubPriceService
 from .repository import (
@@ -33,12 +37,15 @@ from .repository import (
     fetch_import_preview,
     fetch_portfolio_targets,
     fetch_portfolio_view,
+    fetch_ticker_targets,
     fetch_ticker_taxonomy,
     rename_theme,
     restore_seed_imports_if_empty,
     save_owner_import,
     save_ticker_taxonomy,
     upsert_portfolio_target,
+    upsert_ticker_target,
+    upsert_ticker_targets_batch,
 )
 from .settings import load_env_file
 
@@ -97,6 +104,11 @@ def get_portfolio_targets() -> PortfolioTargetsResponse:
     return PortfolioTargetsResponse(targets=fetch_portfolio_targets())
 
 
+@app.get("/api/ticker-targets/{owner}", response_model=TickerTargetsResponse)
+def get_ticker_targets(owner: OwnerName) -> TickerTargetsResponse:
+    return TickerTargetsResponse(targets=fetch_ticker_targets(owner))
+
+
 @app.put(
     "/api/portfolio-targets/{owner}/{account_type}",
     response_model=PortfolioTargetItemResponse,
@@ -113,6 +125,48 @@ def put_portfolio_target(
             cash_target_pct=payload.cashTargetPct,
             core_target_pct=payload.coreTargetPct,
             growth_target_pct=payload.growthTargetPct,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.put(
+    "/api/ticker-targets/{owner}/{account_type}/{ticker}",
+    response_model=TickerTargetItemResponse,
+)
+def put_ticker_target(
+    owner: OwnerName,
+    account_type: AccountType,
+    ticker: str,
+    payload: UpsertTickerTargetRequest,
+) -> TickerTargetItemResponse:
+    try:
+        return upsert_ticker_target(
+            owner=owner,
+            account_type=account_type,
+            ticker=ticker,
+            target_pct_of_account=payload.targetPctOfAccount,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.put(
+    "/api/ticker-targets/{owner}/{account_type}",
+    response_model=TickerTargetsResponse,
+)
+def put_ticker_targets_batch(
+    owner: OwnerName,
+    account_type: AccountType,
+    payload: UpsertTickerTargetsBatchRequest,
+) -> TickerTargetsResponse:
+    try:
+        return TickerTargetsResponse(
+            targets=upsert_ticker_targets_batch(
+                owner=owner,
+                account_type=account_type,
+                targets=payload.targets,
+            )
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -56,3 +56,11 @@ CREATE TABLE IF NOT EXISTS portfolio_targets (
     growth_target_pct REAL NOT NULL CHECK(growth_target_pct >= 0 AND growth_target_pct <= 1),
     updated_at_iso TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS ticker_targets (
+    portfolio_id INTEGER NOT NULL REFERENCES portfolios(id) ON DELETE CASCADE,
+    ticker_id INTEGER NOT NULL REFERENCES tickers(id) ON DELETE CASCADE,
+    target_pct_of_account REAL NOT NULL CHECK(target_pct_of_account >= 0 AND target_pct_of_account <= 1),
+    updated_at_iso TEXT NOT NULL,
+    PRIMARY KEY (portfolio_id, ticker_id)
+);

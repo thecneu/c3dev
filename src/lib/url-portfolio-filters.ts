@@ -155,6 +155,8 @@ function fromSortToken(token: SortToken): AggregatedTableSortKey {
       return 'dayChangePercent'
     case 'total':
       return 'totalDollar'
+    case 'context':
+      return 'themeEtfPercent'
     case 'percent':
       return 'percentOfSelectedTotal'
   }
@@ -168,15 +170,23 @@ function toSortToken(key: AggregatedTableSortKey): SortToken {
       return 'day'
     case 'totalDollar':
       return 'total'
+    case 'themeEtfPercent':
+      return 'context'
     case 'percentOfSelectedTotal':
       return 'percent'
   }
 }
 
-type SortToken = 'ticker' | 'day' | 'total' | 'percent'
+type SortToken = 'ticker' | 'day' | 'total' | 'context' | 'percent'
 
 function isSortToken(value: string): value is SortToken {
-  return value === 'ticker' || value === 'day' || value === 'total' || value === 'percent'
+  return (
+    value === 'ticker' ||
+    value === 'day' ||
+    value === 'total' ||
+    value === 'context' ||
+    value === 'percent'
+  )
 }
 
 function isSortDirection(value: string): value is SortDirection {

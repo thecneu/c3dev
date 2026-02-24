@@ -55,6 +55,7 @@ export type AggregatedTableSortKey =
   | 'ticker'
   | 'dayChangePercent'
   | 'totalDollar'
+  | 'themeEtfPercent'
   | 'percentOfSelectedTotal'
 
 export type SortDirection = 'asc' | 'desc'

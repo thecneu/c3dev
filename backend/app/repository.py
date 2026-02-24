@@ -21,9 +21,11 @@ from .models import (
     PortfolioViewResponse,
     StrategyBucket,
     ThemeOptionResponse,
+    TickerTargetItemResponse,
     TickerTaxonomyItemResponse,
     TickerTaxonomyResponse,
     UpdateTickerTaxonomyRequest,
+    UpsertTickerTargetItemRequest,
 )
 from .seed import load_seed_payloads, save_owner_seed, seed_file_exists
 from .ticker_symbol import normalize_ticker_symbol
@@ -270,6 +272,153 @@ def upsert_portfolio_target(
         coreTargetPct=core_target_pct,
         growthTargetPct=growth_target_pct,
     )
+
+
+def fetch_ticker_targets(owner: OwnerName) -> list[TickerTargetItemResponse]:
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                p.type AS portfolio_type,
+                t.symbol AS symbol,
+                tt.target_pct_of_account AS target_pct_of_account
+            FROM ticker_targets tt
+            JOIN portfolios p ON p.id = tt.portfolio_id
+            JOIN owners o ON o.id = p.owner_id
+            JOIN tickers t ON t.id = tt.ticker_id
+            WHERE o.name = ?
+            """,
+            (owner,),
+        ).fetchall()
+
+    items: list[TickerTargetItemResponse] = []
+    for row in rows:
+        account_type = _account_type_from_portfolio_type(str(row["portfolio_type"]))
+        if account_type is None:
+            continue
+
+        ticker = normalize_ticker_symbol(str(row["symbol"]))
+        if not ticker:
+            continue
+
+        items.append(
+            TickerTargetItemResponse(
+                owner=owner,
+                accountType=account_type,
+                ticker=ticker,
+                targetPctOfAccount=float(row["target_pct_of_account"]),
+            )
+        )
+
+    account_rank = {account: index for index, account in enumerate(ACCOUNT_TYPE_ORDER)}
+    items.sort(key=lambda item: (account_rank[item.accountType], item.ticker))
+    return items
+
+
+def upsert_ticker_target(
+    *,
+    owner: OwnerName,
+    account_type: AccountType,
+    ticker: str,
+    target_pct_of_account: float,
+) -> TickerTargetItemResponse:
+    _validate_ticker_target_percent(target_pct_of_account)
+
+    with get_connection() as connection:
+        owner_id = _ensure_owner(connection, owner)
+        portfolio_ids = _ensure_owner_portfolios(connection, owner_id)
+        portfolio_id = portfolio_ids[account_type]
+        ticker_id, normalized_ticker = _resolve_targetable_ticker_in_portfolio(
+            connection,
+            portfolio_id=portfolio_id,
+            account_type=account_type,
+            ticker=ticker,
+        )
+        updated_at_iso = datetime.now(tz=UTC).isoformat()
+
+        connection.execute(
+            """
+            INSERT INTO ticker_targets (
+                portfolio_id,
+                ticker_id,
+                target_pct_of_account,
+                updated_at_iso
+            ) VALUES (?, ?, ?, ?)
+            ON CONFLICT(portfolio_id, ticker_id)
+            DO UPDATE SET
+                target_pct_of_account = excluded.target_pct_of_account,
+                updated_at_iso = excluded.updated_at_iso
+            """,
+            (portfolio_id, ticker_id, target_pct_of_account, updated_at_iso),
+        )
+
+    return TickerTargetItemResponse(
+        owner=owner,
+        accountType=account_type,
+        ticker=normalized_ticker,
+        targetPctOfAccount=target_pct_of_account,
+    )
+
+
+def upsert_ticker_targets_batch(
+    *,
+    owner: OwnerName,
+    account_type: AccountType,
+    targets: list[UpsertTickerTargetItemRequest],
+) -> list[TickerTargetItemResponse]:
+    normalized_targets: list[tuple[str, float]] = []
+    seen_tickers: set[str] = set()
+    for target in targets:
+        normalized_ticker = _normalize_ticker_symbol(target.ticker)
+        if not normalized_ticker:
+            raise ValueError("Ticker symbol is required.")
+        if normalized_ticker in seen_tickers:
+            raise ValueError(f"Duplicate ticker '{normalized_ticker}' in batch payload.")
+        seen_tickers.add(normalized_ticker)
+        _validate_ticker_target_percent(target.targetPctOfAccount)
+        normalized_targets.append((normalized_ticker, target.targetPctOfAccount))
+
+    with get_connection() as connection:
+        owner_id = _ensure_owner(connection, owner)
+        portfolio_ids = _ensure_owner_portfolios(connection, owner_id)
+        portfolio_id = portfolio_ids[account_type]
+        updated_at_iso = datetime.now(tz=UTC).isoformat()
+
+        results: list[TickerTargetItemResponse] = []
+        for ticker, target_pct_of_account in normalized_targets:
+            ticker_id, normalized_ticker = _resolve_targetable_ticker_in_portfolio(
+                connection,
+                portfolio_id=portfolio_id,
+                account_type=account_type,
+                ticker=ticker,
+            )
+
+            connection.execute(
+                """
+                INSERT INTO ticker_targets (
+                    portfolio_id,
+                    ticker_id,
+                    target_pct_of_account,
+                    updated_at_iso
+                ) VALUES (?, ?, ?, ?)
+                ON CONFLICT(portfolio_id, ticker_id)
+                DO UPDATE SET
+                    target_pct_of_account = excluded.target_pct_of_account,
+                    updated_at_iso = excluded.updated_at_iso
+                """,
+                (portfolio_id, ticker_id, target_pct_of_account, updated_at_iso),
+            )
+
+            results.append(
+                TickerTargetItemResponse(
+                    owner=owner,
+                    accountType=account_type,
+                    ticker=normalized_ticker,
+                    targetPctOfAccount=target_pct_of_account,
+                )
+            )
+
+    return results
 
 
 def ensure_taxonomy_seeds() -> None:
@@ -1019,6 +1168,49 @@ def _normalize_theme_name(raw: str) -> str:
     return compact.lower()
 
 
+def _resolve_targetable_ticker_in_portfolio(
+    connection: sqlite3.Connection,
+    *,
+    portfolio_id: int,
+    account_type: AccountType,
+    ticker: str,
+) -> tuple[int, str]:
+    normalized_ticker = _normalize_ticker_symbol(ticker)
+    if not normalized_ticker:
+        raise ValueError("Ticker symbol is required.")
+
+    ticker_row = connection.execute(
+        """
+        SELECT id, type
+        FROM tickers
+        WHERE symbol = ?
+        """,
+        (normalized_ticker,),
+    ).fetchone()
+    if ticker_row is None:
+        raise ValueError(f"Ticker '{normalized_ticker}' not found.")
+
+    ticker_id = int(ticker_row["id"])
+    ticker_type = str(ticker_row["type"])
+    is_cash = ticker_type == "cash" or normalized_ticker == "CASH"
+    if is_cash:
+        raise ValueError("Cash ticker targets are not supported.")
+
+    holding_row = connection.execute(
+        """
+        SELECT 1
+        FROM holdings
+        WHERE portfolio_id = ? AND ticker_id = ?
+        """,
+        (portfolio_id, ticker_id),
+    ).fetchone()
+    if holding_row is None:
+        account_name = ACCOUNT_TO_PORTFOLIO_NAME[account_type]
+        raise ValueError(f"Ticker '{normalized_ticker}' is not currently held in {account_name}.")
+
+    return ticker_id, normalized_ticker
+
+
 def _validate_taxonomy_combination(
     *,
     is_cash: bool,
@@ -1064,6 +1256,13 @@ def _validate_target_distribution(
     total = cash_target_pct + core_target_pct + growth_target_pct
     if not math.isclose(total, 1.0, abs_tol=TARGET_SUM_TOLERANCE):
         raise ValueError("Target percentages must sum to 1.0.")
+
+
+def _validate_ticker_target_percent(target_pct_of_account: float) -> None:
+    if not math.isfinite(target_pct_of_account):
+        raise ValueError("Ticker target percent must be a finite number.")
+    if target_pct_of_account < 0 or target_pct_of_account > 1:
+        raise ValueError("Ticker target percent must be between 0 and 1.")
 
 
 def _normalize_ticker_symbol(raw: str) -> str:

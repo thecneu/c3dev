@@ -10,6 +10,8 @@ import {
   type PortfolioTargetsData,
   type PortfolioViewData,
   type PriceItem,
+  type TickerTargetItem,
+  type TickerTargetsData,
   type TickerTaxonomyData,
 } from './types'
 import {
@@ -89,6 +91,12 @@ export function parsePortfolioTargetsData(raw: unknown): PortfolioTargetsData {
   return { targets }
 }
 
+export function parseTickerTargetsData(raw: unknown): TickerTargetsData {
+  const record = readRecord(raw, 'ticker targets response')
+  const targets = readArray(record.targets, 'tickerTargets.targets').map(parseTickerTargetItem)
+  return { targets }
+}
+
 export function parseTickerTaxonomyItem(raw: unknown): TickerTaxonomyItem {
   const record = readRecord(raw, 'ticker taxonomy item')
   return {
@@ -118,6 +126,16 @@ export function parsePortfolioSliceTarget(raw: unknown): PortfolioSliceTarget {
     cashTargetPct: readNumber(record.cashTargetPct, 'portfolioSliceTarget.cashTargetPct'),
     coreTargetPct: readNumber(record.coreTargetPct, 'portfolioSliceTarget.coreTargetPct'),
     growthTargetPct: readNumber(record.growthTargetPct, 'portfolioSliceTarget.growthTargetPct'),
+  }
+}
+
+export function parseTickerTargetItem(raw: unknown): TickerTargetItem {
+  const record = readRecord(raw, 'ticker target item')
+  return {
+    owner: readOwnerId(record.owner),
+    accountType: readAccountType(record.accountType),
+    ticker: readString(record.ticker, 'tickerTargetItem.ticker'),
+    targetPctOfAccount: readNumber(record.targetPctOfAccount, 'tickerTargetItem.targetPctOfAccount'),
   }
 }
 

@@ -9,13 +9,22 @@ import {
   type PortfolioTargetsData,
   type PortfolioViewData,
   type PriceItem,
+  type TickerTargetItem,
+  type TickerTargetsData,
   type TickerTaxonomyData,
   type UpdateTickerTaxonomyPayload,
   type UpsertPortfolioTargetPayload,
+  type UpsertTickerTargetPayload,
+  type UpsertTickerTargetsBatchPayload,
 } from '@/api/types'
 import { importOwnerRows, previewOwnerImport } from '@/api/import'
 import { fetchPortfolioView, fetchPrices } from '@/api/portfolio'
 import { fetchPortfolioTargets, upsertPortfolioTarget } from '@/api/targets'
+import {
+  fetchTickerTargets,
+  upsertTickerTarget,
+  upsertTickerTargetsBatch,
+} from '@/api/ticker-targets'
 import {
   createTheme,
   deleteTheme,
@@ -52,6 +61,16 @@ export function usePortfolioTargetsQuery(): UseQueryResult<PortfolioTargetsData,
   return useQuery<PortfolioTargetsData, Error>({
     queryKey: queryKeys.portfolioTargets(),
     queryFn: fetchPortfolioTargets,
+    staleTime: 30_000,
+  })
+}
+
+export function useTickerTargetsQuery(
+  owner: OwnerId,
+): UseQueryResult<TickerTargetsData, Error> {
+  return useQuery<TickerTargetsData, Error>({
+    queryKey: queryKeys.tickerTargets(owner),
+    queryFn: () => fetchTickerTargets(owner),
     staleTime: 30_000,
   })
 }
@@ -334,6 +353,70 @@ export function useUpsertPortfolioTargetMutation(): UseMutationResult<
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.portfolioTargets() })
+    },
+  })
+}
+
+export function useUpsertTickerTargetMutation(): UseMutationResult<
+  TickerTargetItem,
+  Error,
+  {
+    owner: OwnerId
+    accountType: AccountType
+    ticker: string
+    payload: UpsertTickerTargetPayload
+  }
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation<
+    TickerTargetItem,
+    Error,
+    {
+      owner: OwnerId
+      accountType: AccountType
+      ticker: string
+      payload: UpsertTickerTargetPayload
+    }
+  >({
+    mutationFn: async ({ owner, accountType, ticker, payload }) => {
+      return upsertTickerTarget(owner, accountType, ticker, payload)
+    },
+    onSuccess: (_, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.tickerTargets(variables.owner),
+      })
+    },
+  })
+}
+
+export function useUpsertTickerTargetsBatchMutation(): UseMutationResult<
+  TickerTargetsData,
+  Error,
+  {
+    owner: OwnerId
+    accountType: AccountType
+    payload: UpsertTickerTargetsBatchPayload
+  }
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation<
+    TickerTargetsData,
+    Error,
+    {
+      owner: OwnerId
+      accountType: AccountType
+      payload: UpsertTickerTargetsBatchPayload
+    }
+  >({
+    mutationFn: async ({ owner, accountType, payload }) => {
+      return upsertTickerTargetsBatch(owner, accountType, payload)
+    },
+    onSuccess: (_, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.tickerTargets(variables.owner),
+      })
     },
   })
 }

@@ -1,17 +1,24 @@
 import { useState } from 'react'
 
-import { type UpsertPortfolioTargetPayload } from '@/api/types'
+import {
+  type UpsertPortfolioTargetPayload,
+  type UpsertTickerTargetPayload,
+} from '@/api/types'
 import { type BucketSnapshot } from '@/helpers/portfolio-target-editor-types'
 import {
   buildSliceTotalsFromOwnerSummary,
   findPortfolioSliceTarget,
 } from '@/helpers/portfolio-targets'
+import { buildTickerTargetSections } from '@/helpers/ticker-targets'
 import {
   usePortfolioPricesQuery,
   usePortfolioTargetsQuery,
   usePortfolioViewQuery,
+  useTickerTargetsQuery,
   useTickerTaxonomyQuery,
   useUpsertPortfolioTargetMutation,
+  useUpsertTickerTargetMutation,
+  useUpsertTickerTargetsBatchMutation,
 } from '@/hooks/portfolio'
 import { ACCOUNT_TYPES, type AccountType, type OwnerId } from '@/lib/model'
 import { buildAggregatedTableRows, buildOwnerSummary } from '@/lib/portfolio-view'
@@ -37,7 +44,10 @@ export function usePortfolioTargetsWorkspace() {
   const portfolioViewQuery = usePortfolioViewQuery()
   const tickerTaxonomyQuery = useTickerTaxonomyQuery()
   const portfolioTargetsQuery = usePortfolioTargetsQuery()
+  const tickerTargetsQuery = useTickerTargetsQuery(selectedOwner)
   const upsertPortfolioTargetMutation = useUpsertPortfolioTargetMutation()
+  const upsertTickerTargetMutation = useUpsertTickerTargetMutation()
+  const upsertTickerTargetsBatchMutation = useUpsertTickerTargetsBatchMutation()
 
   const positions = portfolioViewQuery.data?.positions ?? []
   const tickers = [...new Set(positions.filter((position) => !position.isCash).map((position) => position.ticker))].sort()
@@ -96,6 +106,13 @@ export function usePortfolioTargetsWorkspace() {
       snapshotTotalDollar: selectedSlice?.totalDollar ?? rowsResult.selectedTotalDollar,
     }
   })
+  const tickerTargetSections = buildTickerTargetSections({
+    positions,
+    selectedOwner,
+    priceByTicker: pricesQuery.data,
+    taxonomyByTicker,
+    tickerTargets: tickerTargetsQuery.data?.targets ?? [],
+  })
 
   async function saveTargetForAccount(
     accountType: AccountType,
@@ -119,14 +136,44 @@ export function usePortfolioTargetsWorkspace() {
     await pricesQuery.refetch()
   }
 
+  async function saveTickerTarget(
+    accountType: AccountType,
+    ticker: string,
+    payload: UpsertTickerTargetPayload,
+  ): Promise<void> {
+    await upsertTickerTargetMutation.mutateAsync({
+      owner: selectedOwner,
+      accountType,
+      ticker,
+      payload,
+    })
+  }
+
+  async function saveTickerTargetGroup(
+    accountType: AccountType,
+    targets: Array<{ ticker: string; targetPctOfAccount: number }>,
+  ): Promise<void> {
+    await upsertTickerTargetsBatchMutation.mutateAsync({
+      owner: selectedOwner,
+      accountType,
+      payload: { targets },
+    })
+  }
+
   return {
     selectedOwner,
     setSelectedOwner,
     saveTargetForAccount,
+    saveTickerTarget,
+    saveTickerTargetGroup,
     accountSections,
+    tickerTargetSections,
     savingAccountType,
     portfolioTargetsQuery,
+    tickerTargetsQuery,
     upsertPortfolioTargetMutation,
+    upsertTickerTargetMutation,
+    upsertTickerTargetsBatchMutation,
     retrySnapshot,
     isLoadingSnapshot:
       portfolioViewQuery.isLoading || tickerTaxonomyQuery.isLoading || pricesQuery.isLoading,

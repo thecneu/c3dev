@@ -24,6 +24,7 @@ def init_db() -> None:
         migrate_categories_table(connection)
         migrate_tickers_table(connection)
         migrate_holdings_table(connection)
+        migrate_ticker_targets_table(connection)
         migrate_ticker_symbols(connection)
         migrate_default_growth_bucket(connection)
 
@@ -66,6 +67,22 @@ def migrate_holdings_table(connection: sqlite3.Connection) -> None:
             cash_dollar REAL,
             target_pct_of_node REAL,
             UNIQUE(portfolio_id, ticker_id)
+        )
+        """
+    )
+
+
+def migrate_ticker_targets_table(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS ticker_targets (
+            portfolio_id INTEGER NOT NULL REFERENCES portfolios(id) ON DELETE CASCADE,
+            ticker_id INTEGER NOT NULL REFERENCES tickers(id) ON DELETE CASCADE,
+            target_pct_of_account REAL NOT NULL CHECK(
+                target_pct_of_account >= 0 AND target_pct_of_account <= 1
+            ),
+            updated_at_iso TEXT NOT NULL,
+            PRIMARY KEY (portfolio_id, ticker_id)
         )
         """
     )
@@ -184,6 +201,37 @@ def _merge_ticker_rows(
             ),
         )
         connection.execute("DELETE FROM holdings WHERE id = ?", (source_holding_id,))
+
+    source_targets = connection.execute(
+        """
+        SELECT portfolio_id, target_pct_of_account, updated_at_iso
+        FROM ticker_targets
+        WHERE ticker_id = ?
+        """,
+        (source_ticker_id,),
+    ).fetchall()
+
+    for source_target in source_targets:
+        portfolio_id = int(source_target["portfolio_id"])
+        existing_target = connection.execute(
+            """
+            SELECT 1
+            FROM ticker_targets
+            WHERE portfolio_id = ? AND ticker_id = ?
+            """,
+            (portfolio_id, target_ticker_id),
+        ).fetchone()
+        if existing_target is not None:
+            continue
+
+        connection.execute(
+            """
+            UPDATE ticker_targets
+            SET ticker_id = ?
+            WHERE portfolio_id = ? AND ticker_id = ?
+            """,
+            (target_ticker_id, portfolio_id, source_ticker_id),
+        )
 
     connection.execute("DELETE FROM tickers WHERE id = ?", (source_ticker_id,))
 

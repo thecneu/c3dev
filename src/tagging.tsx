@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { ImportPreview } from '@/components/import/import-preview'
 import { PortfolioTargetsEditor } from '@/components/tagging/portfolio-targets-editor'
+import { TickerTargetsEditor } from '@/components/tagging/ticker-targets-editor'
 import { OwnerImportForm } from '@/components/import/owner-import-form'
 import { QueryError } from '@/components/query-error'
 import { ThemeManager } from '@/components/tagging/theme-manager'
@@ -10,6 +11,7 @@ import { TickerTaxonomyTable } from '@/components/tagging/ticker-taxonomy-table'
 import { Button } from '@/components/ui/button'
 import { usePortfolioTargetsWorkspace } from '@/hooks/use-portfolio-targets-workspace'
 import { useTaggingWorkspace } from '@/hooks/use-tagging-workspace'
+import { type AccountType } from '@/lib/model'
 
 type TaggingTabId = 'targets' | 'workspace'
 
@@ -45,10 +47,16 @@ export function TaggingPage() {
     portfolioTargetsQuery,
     retrySnapshot,
     saveTargetForAccount,
+    saveTickerTarget,
+    saveTickerTargetGroup,
     savingAccountType,
     selectedOwner,
     setSelectedOwner,
     snapshotError,
+    tickerTargetSections,
+    tickerTargetsQuery,
+    upsertTickerTargetMutation,
+    upsertTickerTargetsBatchMutation,
     upsertPortfolioTargetMutation,
   } = usePortfolioTargetsWorkspace()
 
@@ -87,9 +95,29 @@ export function TaggingPage() {
     upsertPortfolioTargetMutation.reset()
   }, [upsertPortfolioTargetMutation])
 
+  const handleTickerTargetsRetry = useCallback(() => {
+    void tickerTargetsQuery.refetch()
+  }, [tickerTargetsQuery])
+
+  const handleTickerTargetSaveRetry = useCallback(() => {
+    upsertTickerTargetMutation.reset()
+    upsertTickerTargetsBatchMutation.reset()
+  }, [upsertTickerTargetMutation, upsertTickerTargetsBatchMutation])
+
   const handleTargetSnapshotRetry = useCallback(() => {
     void retrySnapshot()
   }, [retrySnapshot])
+
+  const handleSaveTickerTargetRow = useCallback(
+    async (
+      accountType: AccountType,
+      ticker: string,
+      targetPctOfAccount: number,
+    ): Promise<void> => {
+      await saveTickerTarget(accountType, ticker, { targetPctOfAccount })
+    },
+    [saveTickerTarget],
+  )
 
   const isTargetsTab = activeTab === 'targets'
 
@@ -152,6 +180,26 @@ export function TaggingPage() {
             />
           ) : null}
 
+          {tickerTargetsQuery.error ? (
+            <QueryError
+              title="Failed to load ticker targets"
+              message={tickerTargetsQuery.error.message}
+              onRetry={handleTickerTargetsRetry}
+            />
+          ) : null}
+
+          {upsertTickerTargetMutation.error || upsertTickerTargetsBatchMutation.error ? (
+            <QueryError
+              title="Failed to save ticker targets"
+              message={
+                upsertTickerTargetMutation.error?.message ??
+                upsertTickerTargetsBatchMutation.error?.message ??
+                'Ticker target update failed.'
+              }
+              onRetry={handleTickerTargetSaveRetry}
+            />
+          ) : null}
+
           {!isLoadingSnapshot && !snapshotError && !portfolioTargetsQuery.isLoading && !portfolioTargetsQuery.error ? (
             <PortfolioTargetsEditor
               accountSections={accountSections}
@@ -163,7 +211,23 @@ export function TaggingPage() {
             />
           ) : null}
 
-          {isLoadingSnapshot || portfolioTargetsQuery.isLoading ? <TargetsEditorSkeleton /> : null}
+          {!isLoadingSnapshot &&
+          !snapshotError &&
+          !tickerTargetsQuery.isLoading &&
+          !tickerTargetsQuery.error ? (
+            <TickerTargetsEditor
+              accountSections={tickerTargetSections}
+              batchSaveError={upsertTickerTargetsBatchMutation.error?.message ?? null}
+              onSaveGroup={saveTickerTargetGroup}
+              onSaveRow={handleSaveTickerTargetRow}
+              saveError={upsertTickerTargetMutation.error?.message ?? null}
+              selectedOwner={selectedOwner}
+            />
+          ) : null}
+
+          {isLoadingSnapshot || portfolioTargetsQuery.isLoading || tickerTargetsQuery.isLoading ? (
+            <TargetsEditorSkeleton />
+          ) : null}
         </>
       ) : (
         <>

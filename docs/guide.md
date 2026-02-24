@@ -702,3 +702,95 @@ This file is a running tutorial log that explains implementation decisions, not 
 - 2) First-time partial entries can produce fractional auto-filled percentages.
 - Future migration notes:
 - 1) If needed later, expose a toggle for auto-fill strategy (equal split vs fixed defaults).
+
+### 2026-02-24 - Phase 0.5 v1 ticker targets: grouped account editing with derived canonical persistence
+- Phase: 0.5
+- Summary: Added ticker-target persistence and editing workflows scoped to a single owner with three account columns (`Tax`, `IRA`, `Roth`). Tickers are grouped by lowest taxonomy grouping (`ETF Broad`, `ETF Tech`, growth themes, and unclassified fallbacks). Users can edit `% of account`, `% in group`, or `$ target`; all edits derive and persist canonical `targetPctOfAccount`.
+- What was built:
+- 1) Backend schema/API:
+- `ticker_targets` table keyed by `(portfolio_id, ticker_id)` with `target_pct_of_account`.
+- `GET /api/ticker-targets/{owner}`
+- `PUT /api/ticker-targets/{owner}/{account_type}/{ticker}`
+- `PUT /api/ticker-targets/{owner}/{account_type}` (batch upsert for group saves)
+- 2) Backend safeguards:
+- held-only validation per owner/account slice (cannot target non-held tickers in v1).
+- cash ticker targeting blocked.
+- finite/range validation for target percentages.
+- ticker symbol merge migration now preserves `ticker_targets`.
+- 3) Frontend data layer:
+- typed ticker-target models/parsers/adapters.
+- query-key support and query/mutation hooks for single and batch writes.
+- 4) Targets UI:
+- new ticker-target editor section under Targets tab with grouped rows and both row-save + group-save actions.
+- inline conversion logic for `% of account`, `% in group`, and `$`.
+- over-allocation warning when group target exceeds 100%, while still allowing save in v1.
+- Why this approach: It keeps persistence stable with one canonical value (`% of account`) while allowing users to think in relative group weights or absolute dollars. Grouping by taxonomy keeps the mental model close to allocation decisions and avoids six-way coupled inputs across accounts.
+- Alternatives considered:
+- 1) Persist `% within theme/group` as canonical and derive `% of account`.
+- 2) Add global cross-account `$/%` calculator in v1.
+- 3) Block saves when group allocation exceeds 100%.
+- Tradeoffs:
+- 1) v1 is intentionally held-only, so users cannot pre-target a ticker in an account where it is not yet held.
+- 2) Allowing over-100% group saves keeps iteration flexible but can temporarily store non-constrained plans.
+- 3) Derived fields depend on current valuation snapshot totals, so display values can shift with price movement.
+- Future migration notes:
+- 1) Add floating global calculator for owner-level intent (`$` and `%`) with suggested account split.
+- 2) Add strict optional constraints (`warn + block`) for over-allocated group targets once plans stabilize.
+- 3) Expand to watchlist/non-held targeting flow for “future position” allocations.
+
+### 2026-02-24 - Holdings table adds `% Theme/ETF` context column
+- Phase: 0.5
+- Summary: Added a dedicated holdings-table column (`% Theme/ETF`) that shows context share and selected-total share in one value: `X% (Y%)`.
+- What was built:
+- 1) New pure helper `buildHoldingsLeadPercentByTicker` to compute row context denominators by taxonomy bucket.
+- 2) Core ETF rows (`ETF Broad`/`ETF Tech`) now use combined core-ETF denominator for the leading percent.
+- 3) Growth-theme rows use theme totals for the leading percent.
+- 4) Holdings table now renders a new `% Theme/ETF` column with `X% (Y%)` formatting.
+- 5) `% Theme/ETF` is sortable and placed as the second-to-last column (ahead of `% of selected total`).
+- Why this approach: It exposes the new decision signal directly in the holdings grid without replacing existing `% of selected total` behavior or adding API changes.
+- Alternatives considered:
+- 1) Replace `% of selected total` with combined context format.
+- 2) Put context value under ticker text instead of a new column.
+- Tradeoffs:
+- 1) Adds one more visible column, increasing horizontal density on smaller screens.
+- 2) Context values depend on current selected rows and taxonomy quality, so unclassified/missing-price rows may show fallback/`--`.
+- 3) Sorting this column is computed at table render-time from derived context data instead of backend/API-provided sort fields.
+- Future migration notes:
+- 1) Add optional tooltip text for denominator source (`core ETF`, theme name, or fallback bucket).
+- 2) Consider sortable context column once users confirm it’s part of daily scan flow.
+
+### 2026-02-24 - Holdings target display cleanup + lean helper split
+- Phase: 0.5
+- Summary: Corrected holdings target display placement and simplified calculation ownership. `Total $` is plain again, while target `%` + `$ diff` now live under `% of selected total`. `% Theme/ETF` keeps `actual (target)` with target context in parentheses.
+- What was built:
+- 1) Added `buildTickerTargetDollarByTicker` in `src/helpers/portfolio-targets.ts` so target-dollar multiplication lives with target logic.
+- 2) Slimmed `src/lib/holdings-theme-context.ts` to context-only calculations (`actual` context percent and target context percent from provided target-dollar map).
+- 3) Updated holdings table rendering:
+- `% Theme/ETF`: `actual_context% (target_context%)`
+- `% of selected total`: `actual_total%` plus second-line `(target_total%) $diff`
+- negative `$diff` is emphasized in bright red for reduce/sell intent.
+- 4) Standardized missing target fallback to `0.00%` for target percentages in both columns (instead of `--`).
+- Why this approach: It keeps formulas colocated with existing target utilities, removes duplicated target derivation from context helpers, and aligns display to user intent without changing backend contracts.
+- Alternatives considered:
+- 1) Keep all target/context calculations inside one holdings-specific helper module.
+- 2) Push this full derivation pipeline into backend response shaping.
+- Tradeoffs:
+- 1) Frontend still performs derived display math; this is acceptable in Phase 0.5 but may migrate server-side later for canonical recommendation workflows.
+- 2) Holdings composition now orchestrates two small helper outputs instead of one all-in-one helper.
+- Future migration notes:
+- 1) If we later centralize recommendation math in backend, reuse this exact target-dollar + context-denominator contract as response fields to avoid UI behavior drift.
+
+### 2026-02-24 - Remove holdings Target View sidebar card
+- Phase: 0.5
+- Summary: Removed the `Target View` sidebar panel from Holdings while preserving the taxonomy sidebar and all ticker-level target calculations used by the table columns.
+- What was built:
+- 1) Removed `PortfolioTargetSummary` rendering/loading/error states from `src/holdings.tsx`.
+- 2) Removed holdings-page query wiring that only existed for that card (`usePortfolioTargetsQuery` + implied target breakdown pipeline).
+- Why this approach: The card is no longer needed for the current flow, and removing it at the route-composition layer keeps UI behavior simple without impacting target math used by table cells.
+- Alternatives considered:
+- 1) Hide the card behind a feature flag.
+- 2) Keep query/data flow and conditionally render an empty shell.
+- Tradeoffs:
+- 1) Existing `PortfolioTargetSummary` component remains in the codebase but is currently unused.
+- Future migration notes:
+- 1) If a summary panel is needed again, reintroduce it as an optional card with route-level toggling to avoid re-coupling the base holdings layout.

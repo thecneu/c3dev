@@ -100,6 +100,17 @@ class PortfolioTargetsResponse(BaseModel):
     targets: list[PortfolioTargetItemResponse]
 
 
+class TickerTargetItemResponse(BaseModel):
+    owner: OwnerName
+    accountType: AccountType
+    ticker: str
+    targetPctOfAccount: float = Field(ge=0, le=1, allow_inf_nan=False)
+
+
+class TickerTargetsResponse(BaseModel):
+    targets: list[TickerTargetItemResponse]
+
+
 class UpdateTickerTaxonomyRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -112,6 +123,21 @@ class UpsertPortfolioTargetRequest(BaseModel):
     cashTargetPct: float = Field(ge=0, le=1, allow_inf_nan=False)
     coreTargetPct: float = Field(ge=0, le=1, allow_inf_nan=False)
     growthTargetPct: float = Field(ge=0, le=1, allow_inf_nan=False)
+
+
+class UpsertTickerTargetRequest(BaseModel):
+    targetPctOfAccount: float = Field(ge=0, le=1, allow_inf_nan=False)
+
+
+class UpsertTickerTargetItemRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    ticker: str = Field(min_length=1)
+    targetPctOfAccount: float = Field(ge=0, le=1, allow_inf_nan=False)
+
+
+class UpsertTickerTargetsBatchRequest(BaseModel):
+    targets: list[UpsertTickerTargetItemRequest] = Field(min_length=1)
 
 
 class ThemeUpsertRequest(BaseModel):

@@ -47,6 +47,14 @@ describe('url portfolio filters', () => {
     })
   })
 
+  it('parses context sort token for % Theme/ETF sorting', () => {
+    expect(readPortfolioFilterQuery('?owners=me&accounts=tax&sort=context&direction=desc')).toEqual({
+      owners: ['me'],
+      accounts: ['tax'],
+      sort: { key: 'themeEtfPercent', direction: 'desc' },
+    })
+  })
+
   it('writes canonical readable query params', () => {
     expect(
       writePortfolioFilterQuery({
@@ -55,6 +63,16 @@ describe('url portfolio filters', () => {
         sort: { key: 'dayChangePercent', direction: 'desc' },
       }),
     ).toBe('owners=me,wife&accounts=tax,roth&sort=day&direction=desc')
+  })
+
+  it('writes context sort token for % Theme/ETF sort key', () => {
+    expect(
+      writePortfolioFilterQuery({
+        owners: ['me'],
+        accounts: ['tax'],
+        sort: { key: 'themeEtfPercent', direction: 'desc' },
+      }),
+    ).toBe('owners=me&accounts=tax&sort=context&direction=desc')
   })
 
   it('writes explicit empty owner selection when owner list is empty', () => {

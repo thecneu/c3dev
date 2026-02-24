@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -44,6 +44,30 @@ const DEFAULT_SORT: AggregatedTableSort = {
   direction: 'desc',
 }
 
+const LEADING_PERCENT_BY_TICKER: Record<string, number | null> = {
+  AAPL: 0.34,
+  MSFT: 0.66,
+  CASH: null,
+}
+
+const TARGET_DOLLAR_BY_TICKER: Record<string, number> = {
+  AAPL: 190,
+  MSFT: 0,
+  CASH: 0,
+}
+
+const TARGET_PERCENT_OF_CONTEXT_BY_TICKER: Record<string, number> = {
+  AAPL: 0.3,
+  MSFT: 0,
+  CASH: 0,
+}
+
+const TARGET_PERCENT_OF_SELECTED_BY_TICKER: Record<string, number> = {
+  AAPL: 0.75,
+  MSFT: 0,
+  CASH: 0,
+}
+
 describe('HoldingsTable', () => {
   it('renders a % 1D column with formatted day change values', () => {
     renderHoldingsTable()
@@ -51,7 +75,7 @@ describe('HoldingsTable', () => {
     expect(screen.getByText('% 1D')).toBeInTheDocument()
     expect(screen.getByText('+1.23%')).toBeInTheDocument()
     expect(screen.getByText('-2.00%')).toBeInTheDocument()
-    expect(screen.getByText('--')).toBeInTheDocument()
+    expect(screen.getAllByText('--').length).toBeGreaterThan(0)
   })
 
   it('requests ticker sort when ticker header is clicked', async () => {
@@ -93,6 +117,68 @@ describe('HoldingsTable', () => {
       direction: 'desc',
     })
   })
+
+  it('renders a % Theme/ETF column with context and total percentages', () => {
+    renderHoldingsTable()
+
+    expect(screen.getByText('% Theme/ETF')).toBeInTheDocument()
+    expect(screen.getByText('34% (30.00%)')).toBeInTheDocument()
+    expect(screen.getByText('66% (0.00%)')).toBeInTheDocument()
+  })
+
+  it('renders target percent + delta in % selected column and keeps Total $ plain', () => {
+    renderHoldingsTable()
+
+    expect(screen.getByText('(75.00%) -$10.00')).toBeInTheDocument()
+    expect(screen.getByText('(0.00%) -$50.00')).toBeInTheDocument()
+    const negativeDelta = screen.getByText('(75.00%) -$10.00')
+    expect(negativeDelta).toHaveClass('text-red-600')
+
+    const aaplRow = screen.getByRole('row', { name: /AAPL/ })
+    const cells = within(aaplRow).getAllByRole('cell')
+    expect(cells[4]?.textContent).toBe('$200.00')
+    expect(cells[6]?.textContent).toContain('(75.00%) -$10.00')
+  })
+
+  it('places % Theme/ETF as the second-to-last column header', () => {
+    renderHoldingsTable()
+
+    const headers = screen.getAllByRole('columnheader').map((header) => header.textContent?.trim() ?? '')
+    const themeIndex = headers.findIndex((header) => header.includes('% Theme/ETF'))
+    expect(themeIndex).toBe(headers.length - 2)
+  })
+
+  it('requests % Theme/ETF sort when that header is clicked', async () => {
+    const user = userEvent.setup()
+    const onSortChange = vi.fn()
+
+    renderHoldingsTable({
+      onSortChange,
+      sort: {
+        key: 'totalDollar',
+        direction: 'desc',
+      },
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Sort by % Theme/ETF' }))
+
+    expect(onSortChange).toHaveBeenCalledWith({
+      key: 'themeEtfPercent',
+      direction: 'desc',
+    })
+  })
+
+  it('sorts rows by % Theme/ETF while keeping cash pinned first', () => {
+    renderHoldingsTable({
+      sort: {
+        key: 'themeEtfPercent',
+        direction: 'desc',
+      },
+    })
+
+    const tickerCells = screen.getAllByRole('cell', { name: /AAPL|MSFT|CASH/ })
+    expect(tickerCells.map((cell) => cell.textContent)).toEqual(['CASH', 'MSFT', 'AAPL'])
+  })
 })
 
 function renderHoldingsTable({
@@ -104,10 +190,14 @@ function renderHoldingsTable({
 } = {}) {
   render(
     <HoldingsTable
+      leadingPercentByTicker={LEADING_PERCENT_BY_TICKER}
       onSortChange={onSortChange}
       rows={ROWS}
       selectedTotalDollar={260}
       sort={sort}
+      targetDollarByTicker={TARGET_DOLLAR_BY_TICKER}
+      targetPercentOfContextByTicker={TARGET_PERCENT_OF_CONTEXT_BY_TICKER}
+      targetPercentOfSelectedByTicker={TARGET_PERCENT_OF_SELECTED_BY_TICKER}
     />,
   )
 }

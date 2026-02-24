@@ -5,10 +5,6 @@ import { HoldingsTable } from '@/components/portfolio/holdings-table'
 import { OwnerSummary } from '@/components/portfolio/owner-summary'
 import { PortfolioFilters } from '@/components/portfolio/portfolio-filters'
 import { PortfolioLoadingSkeleton } from '@/components/portfolio/portfolio-loading-skeleton'
-import {
-  PortfolioTargetSummary,
-  PortfolioTargetSummarySkeleton,
-} from '@/components/portfolio/portfolio-target-summary'
 import { QueryError } from '@/components/query-error'
 import {
   TaxonomySummary,
@@ -19,14 +15,14 @@ import { GearIcon } from '@/components/ui/gear-icon'
 import { RetryIcon } from '@/components/ui/retry-icon'
 import { usePortfolioFilterUrlState } from '@/helpers/portfolio-filter-url'
 import {
-  buildImpliedTargetBreakdown,
   buildSliceTotalsFromOwnerSummary,
+  buildTickerTargetDollarByTicker,
 } from '@/helpers/portfolio-targets'
 import {
   useFailedPriceRetryCoordinator,
   usePortfolioPricesQuery,
-  usePortfolioTargetsQuery,
   usePortfolioViewQuery,
+  useTickerTargetsQuery,
   useTickerTaxonomyQuery,
 } from '@/hooks/portfolio'
 import {
@@ -34,6 +30,10 @@ import {
   buildAggregatedTableRows,
   buildOwnerSummary,
 } from '@/lib/portfolio-view'
+import {
+  buildHoldingsLeadPercentByTicker,
+  buildHoldingsTargetPercentOfContextByTicker,
+} from '@/lib/holdings-theme-context'
 import { buildTaxonomyBreakdown, indexTickerTaxonomyByTicker } from '@/lib/taxonomy'
 
 const EMPTY_POSITIONS: PortfolioPosition[] = []
@@ -50,7 +50,8 @@ export function HomePage() {
 
   const portfolioViewQuery = usePortfolioViewQuery()
   const tickerTaxonomyQuery = useTickerTaxonomyQuery()
-  const portfolioTargetsQuery = usePortfolioTargetsQuery()
+  const meTickerTargetsQuery = useTickerTargetsQuery('me')
+  const wifeTickerTargetsQuery = useTickerTargetsQuery('wife')
   const positions = portfolioViewQuery.data?.positions ?? EMPTY_POSITIONS
 
   const tickers = useMemo(
@@ -90,27 +91,75 @@ export function HomePage() {
       }),
     [failedPriceRetry.prices, positions, selectedAccounts, selectedOwners, tableSort],
   )
+  const taxonomyByTicker = useMemo(
+    () => indexTickerTaxonomyByTicker(tickerTaxonomyQuery.data?.tickers ?? []),
+    [tickerTaxonomyQuery.data?.tickers],
+  )
+  const leadingPercentByTicker = useMemo(
+    () =>
+      buildHoldingsLeadPercentByTicker({
+        rows: tableRowsResult.rows,
+        taxonomyByTicker,
+      }),
+    [tableRowsResult.rows, taxonomyByTicker],
+  )
+  const sliceTotals = useMemo(
+    () => buildSliceTotalsFromOwnerSummary(ownerSummary),
+    [ownerSummary],
+  )
+  const allTickerTargets = useMemo(
+    () => [
+      ...(meTickerTargetsQuery.data?.targets ?? []),
+      ...(wifeTickerTargetsQuery.data?.targets ?? []),
+    ],
+    [meTickerTargetsQuery.data?.targets, wifeTickerTargetsQuery.data?.targets],
+  )
+  const targetDollarByTickerRaw = useMemo(
+    () =>
+      buildTickerTargetDollarByTicker({
+        sliceTotals,
+        tickerTargets: allTickerTargets,
+        selectedOwners,
+        selectedAccounts,
+      }),
+    [allTickerTargets, selectedAccounts, selectedOwners, sliceTotals],
+  )
+  const targetDollarByTicker = useMemo(
+    () =>
+      tableRowsResult.rows.reduce<Record<string, number>>((accumulator, row) => {
+        accumulator[row.ticker] = targetDollarByTickerRaw[row.ticker.toUpperCase()] ?? 0
+        return accumulator
+      }, {}),
+    [tableRowsResult.rows, targetDollarByTickerRaw],
+  )
+  const targetPercentOfSelectedByTicker = useMemo(
+    () =>
+      tableRowsResult.rows.reduce<Record<string, number>>((accumulator, row) => {
+        const targetDollar = targetDollarByTicker[row.ticker] ?? 0
+        accumulator[row.ticker] =
+          tableRowsResult.selectedTotalDollar > 0 ? targetDollar / tableRowsResult.selectedTotalDollar : 0
+        return accumulator
+      }, {}),
+    [tableRowsResult.rows, tableRowsResult.selectedTotalDollar, targetDollarByTicker],
+  )
+  const targetPercentOfContextByTicker = useMemo(
+    () =>
+      buildHoldingsTargetPercentOfContextByTicker({
+        rows: tableRowsResult.rows,
+        taxonomyByTicker,
+        targetDollarByTicker: targetDollarByTickerRaw,
+      }),
+    [tableRowsResult.rows, targetDollarByTickerRaw, taxonomyByTicker],
+  )
 
   const taxonomyBreakdown = useMemo(
     () =>
       buildTaxonomyBreakdown({
         rows: tableRowsResult.rows,
-        taxonomyByTicker: indexTickerTaxonomyByTicker(tickerTaxonomyQuery.data?.tickers ?? []),
+        taxonomyByTicker,
       }),
-    [tableRowsResult.rows, tickerTaxonomyQuery.data?.tickers],
+    [tableRowsResult.rows, taxonomyByTicker],
   )
-  const targetBreakdown = buildImpliedTargetBreakdown({
-    actualByBucket: {
-      cash: taxonomyBreakdown.typeTotals.cash,
-      core: taxonomyBreakdown.strategyTotals.core,
-      growth: taxonomyBreakdown.strategyTotals.growth,
-    },
-    selectedAccounts,
-    selectedOwners,
-    selectedTotalDollar: tableRowsResult.selectedTotalDollar,
-    sliceTotals: buildSliceTotalsFromOwnerSummary(ownerSummary),
-    targets: portfolioTargetsQuery.data?.targets ?? [],
-  })
 
   const handlePortfolioRetry = useCallback(() => {
     void portfolioViewQuery.refetch()
@@ -121,9 +170,6 @@ export function HomePage() {
   const handleForceRetryQuotes = useCallback(() => {
     void failedPriceRetry.retryFailedNow()
   }, [failedPriceRetry])
-  const handlePortfolioTargetsRetry = useCallback(() => {
-    void portfolioTargetsQuery.refetch()
-  }, [portfolioTargetsQuery])
   const canForceRetryQuotes =
     failedPriceRetry.isCapped && failedPriceRetry.failedCount > 0
 
@@ -183,12 +229,16 @@ export function HomePage() {
             onOwnersChange={setSelectedOwners}
           />
 
-          <section className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_30rem]">
+          <section className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_25rem]">
             <HoldingsTable
+              leadingPercentByTicker={leadingPercentByTicker}
               onSortChange={setTableSort}
               rows={tableRowsResult.rows}
               selectedTotalDollar={tableRowsResult.selectedTotalDollar}
               sort={tableSort}
+              targetDollarByTicker={targetDollarByTicker}
+              targetPercentOfContextByTicker={targetPercentOfContextByTicker}
+              targetPercentOfSelectedByTicker={targetPercentOfSelectedByTicker}
             />
 
             <aside className="space-y-4">
@@ -204,25 +254,6 @@ export function HomePage() {
 
               {!tickerTaxonomyQuery.isLoading && !tickerTaxonomyQuery.error ? (
                 <TaxonomySummary breakdown={taxonomyBreakdown} />
-              ) : null}
-
-              {portfolioTargetsQuery.isLoading ? <PortfolioTargetSummarySkeleton /> : null}
-
-              {portfolioTargetsQuery.error ? (
-                <QueryError
-                  title="Failed to load portfolio targets"
-                  message={portfolioTargetsQuery.error.message}
-                  onRetry={handlePortfolioTargetsRetry}
-                />
-              ) : null}
-
-              {!portfolioTargetsQuery.isLoading && !portfolioTargetsQuery.error ? (
-                <PortfolioTargetSummary
-                  coveredTotalDollar={targetBreakdown.coveredTotalDollar}
-                  missingSlices={targetBreakdown.missingSlices}
-                  rows={targetBreakdown.rows}
-                  selectedTotalDollar={tableRowsResult.selectedTotalDollar}
-                />
               ) : null}
             </aside>
           </section>

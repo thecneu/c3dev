@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildImpliedTargetBreakdown } from './portfolio-targets'
+import { buildImpliedTargetBreakdown, buildTickerTargetDollarByTicker } from './portfolio-targets'
 
 describe('buildImpliedTargetBreakdown', () => {
   it('computes implied target dollars and percentages across selected slices', () => {
@@ -78,5 +78,42 @@ describe('buildImpliedTargetBreakdown', () => {
     expect(result.rows[0]?.targetPercentOfSelected).toBeCloseTo(10000 / 150000)
     expect(result.rows[1]?.targetPercentOfSelected).toBeCloseTo(60000 / 150000)
     expect(result.rows[2]?.targetPercentOfSelected).toBeCloseTo(30000 / 150000)
+  })
+})
+
+describe('buildTickerTargetDollarByTicker', () => {
+  it('aggregates target dollars by ticker across selected owner/account slices', () => {
+    const result = buildTickerTargetDollarByTicker({
+      sliceTotals: [
+        { owner: 'me', accountType: 'tax', totalDollar: 100000 },
+        { owner: 'me', accountType: 'trad', totalDollar: 50000 },
+        { owner: 'wife', accountType: 'roth', totalDollar: 30000 },
+      ],
+      tickerTargets: [
+        { owner: 'me', accountType: 'tax', ticker: 'VTI', targetPctOfAccount: 0.1 },
+        { owner: 'me', accountType: 'trad', ticker: 'vti', targetPctOfAccount: 0.05 },
+        { owner: 'me', accountType: 'tax', ticker: 'QQQ', targetPctOfAccount: 0.07 },
+        { owner: 'wife', accountType: 'roth', ticker: 'QQQ', targetPctOfAccount: 0.2 },
+      ],
+      selectedOwners: ['me'],
+      selectedAccounts: ['tax', 'trad'],
+    })
+
+    expect(result.VTI).toBeCloseTo(12500)
+    expect(result.QQQ).toBeCloseTo(7000)
+  })
+
+  it('ignores targets outside selected slices or invalid target values', () => {
+    const result = buildTickerTargetDollarByTicker({
+      sliceTotals: [{ owner: 'me', accountType: 'tax', totalDollar: 100000 }],
+      tickerTargets: [
+        { owner: 'me', accountType: 'tax', ticker: 'AAPL', targetPctOfAccount: -1 },
+        { owner: 'wife', accountType: 'tax', ticker: 'MSFT', targetPctOfAccount: 0.2 },
+      ],
+      selectedOwners: ['me'],
+      selectedAccounts: ['tax'],
+    })
+
+    expect(result).toEqual({})
   })
 })
