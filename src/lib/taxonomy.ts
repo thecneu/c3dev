@@ -64,6 +64,47 @@ export function buildTaxonomyBreakdown({
   rows,
   taxonomyByTicker,
 }: BuildTaxonomyBreakdownParams): TaxonomyBreakdown {
+  return buildTaxonomyBreakdownFromValues({
+    rows,
+    taxonomyByTicker,
+    getValue: (row) => row.totalDollar ?? 0,
+  })
+}
+
+type BuildTargetTaxonomyBreakdownParams = {
+  rows: AggregatedTableRow[]
+  taxonomyByTicker: Record<string, TickerTaxonomyItem>
+  targetDollarByTicker: Record<string, number>
+}
+
+export function buildTargetTaxonomyBreakdown({
+  rows,
+  taxonomyByTicker,
+  targetDollarByTicker,
+}: BuildTargetTaxonomyBreakdownParams): TaxonomyBreakdown {
+  return buildTaxonomyBreakdownFromValues({
+    rows,
+    taxonomyByTicker,
+    getValue: (row) => {
+      if (row.totalDollar === null || row.totalDollar <= 0) {
+        return 0
+      }
+      return targetDollarByTicker[row.ticker.toUpperCase()] ?? 0
+    },
+  })
+}
+
+type BuildTaxonomyBreakdownFromValuesParams = {
+  rows: AggregatedTableRow[]
+  taxonomyByTicker: Record<string, TickerTaxonomyItem>
+  getValue: (row: AggregatedTableRow) => number
+}
+
+function buildTaxonomyBreakdownFromValues({
+  rows,
+  taxonomyByTicker,
+  getValue,
+}: BuildTaxonomyBreakdownFromValuesParams): TaxonomyBreakdown {
   const typeTotals = {
     cash: 0,
     etf: 0,
@@ -88,11 +129,11 @@ export function buildTaxonomyBreakdown({
   const growthThemeTotals = new Map<string, number>()
 
   for (const row of rows) {
-    if (row.totalDollar === null || row.totalDollar <= 0) {
+    const value = getValue(row)
+    if (!Number.isFinite(value) || value <= 0) {
       continue
     }
 
-    const value = row.totalDollar
     if (row.isCash) {
       typeTotals.cash += value
       continue

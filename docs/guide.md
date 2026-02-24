@@ -794,3 +794,50 @@ This file is a running tutorial log that explains implementation decisions, not 
 - 1) Existing `PortfolioTargetSummary` component remains in the codebase but is currently unused.
 - Future migration notes:
 - 1) If a summary panel is needed again, reintroduce it as an optional card with route-level toggling to avoid re-coupling the base holdings layout.
+
+### 2026-02-24 - Taxonomy sidebar now shows `(current% / target%)` for every item
+- Phase: 0.6
+- Summary: Updated holdings taxonomy sidebar values to show both current and target context side-by-side using one denominator: selected total dollars. Every visible sidebar item now renders percent pairs as `(current% / target%)`, with missing targets shown as `0.0%`.
+- What was built:
+- 1) Added `buildTargetTaxonomyBreakdown` in `src/lib/taxonomy.ts` to aggregate target dollars with the same bucket rules used for current totals.
+- 2) Wired target taxonomy breakdown composition in `src/holdings.tsx` using existing `targetDollarByTicker` data.
+- 3) Updated `TaxonomySummary` row/header formatting in `src/components/taxonomy-summary.tsx` to display money plus paired percentages `(current% / target%)`.
+- 4) Added tests for target taxonomy aggregation and sidebar rendering in:
+- `src/lib/taxonomy.test.ts`
+- `src/components/taxonomy-summary.test.tsx`
+- Why this approach: It mirrors existing current-percent math exactly and only swaps the numerator for target dollars, keeping semantics stable and easy to reason about while targets are still being populated.
+- Alternatives considered:
+- 1) Use mixed denominators by section (core/growth-local for some rows, selected-total for others).
+- 2) Reintroduce portfolio-slice targets to compute some rows separately from ticker targets.
+- 3) Hide target percent when no target data exists.
+- Tradeoffs:
+- 1) If total configured targets are below selected total, the `Total` row target percent can be less than `100.0%`, which is expected but may initially look odd.
+- 2) Growth themes with no explicit targets display `0.0%` target, which is clear but visually sparse until target coverage improves.
+- Future migration notes:
+- 1) If recommendation math moves backend-side, keep this exact denominator and bucket mapping contract to avoid UI drift.
+- 2) Optional future UX: annotate denominator source in helper text/tooltip for quicker interpretation.
+
+### 2026-02-24 - Taxonomy sidebar adds per-item signed `$ delta` beneath percentage pairs
+- Phase: 0.6
+- Summary: Added a second-line signed dollar delta (`target - current`) under taxonomy sidebar values so each row/header now mirrors holdings-table decision framing: first line for `%` context, second line for actionable dollar drift.
+- What was built:
+- 1) Added `buildSummaryDisplay` in `src/helpers/taxonomy-summary.ts` to return `valueLabel`, `deltaLabel`, and `deltaTone` from `value`, `targetValue`, and `selected total`.
+- 2) Added shared sidebar delta styling helper (`summaryDeltaClassName`) with holdings-consistent semantics:
+- negative delta => red + semibold
+- zero/positive delta => muted
+- 3) Updated `src/components/taxonomy-summary.tsx` to render two-line values for:
+- all taxonomy table rows
+- Core/Growth header right summaries
+- 4) Added targeted tests:
+- `src/helpers/taxonomy-summary.test.ts` for delta formatting/tone behavior
+- expanded `src/components/taxonomy-summary.test.tsx` assertions for row/header delta lines and styling
+- Why this approach: It keeps the existing `%` denominator unchanged while adding the same dollar-action signal users already use in `% of selected total`, reducing mental context switching between table and sidebar.
+- Alternatives considered:
+- 1) Show deltas only in row entries and keep headers one-line.
+- 2) Keep sidebar percentage-only and rely on holdings table for all `$` actions.
+- 3) Use bidirectional color system (green for positive) instead of holdings-consistent muted/negative-red.
+- Tradeoffs:
+- 1) Sidebar density increases due to two-line values.
+- 2) Repeated categories (for example `Cash` appearing in two cards) now also repeat delta labels, which is accurate but visually redundant.
+- Future migration notes:
+- 1) If we add sidebar collapse or compact modes, keep delta line as an optional visibility toggle rather than removing the calculation.

@@ -4,6 +4,7 @@ import { type AggregatedTableRow } from '@/lib/portfolio-view'
 
 import {
   type TickerTaxonomyItem,
+  buildTargetTaxonomyBreakdown,
   buildTaxonomyBreakdown,
   indexTickerTaxonomyByTicker,
 } from './taxonomy'
@@ -124,5 +125,50 @@ describe('buildTaxonomyBreakdown', () => {
     expect(result.growthBreakdown.growthEtf).toBe(0)
     expect(result.growthBreakdown.growthStock).toBe(100)
     expect(result.growthThemes).toEqual([{ name: 'space', totalDollar: 100 }])
+  })
+})
+
+describe('buildTargetTaxonomyBreakdown', () => {
+  it('aggregates target dollars with the same taxonomy bucket rules', () => {
+    const result = buildTargetTaxonomyBreakdown({
+      rows: ROWS,
+      taxonomyByTicker: indexTickerTaxonomyByTicker(TAXONOMY),
+      targetDollarByTicker: {
+        CASH: 20,
+        VGT: 120,
+        MU: 80,
+        RKLB: 50,
+      },
+    })
+
+    expect(result.typeTotals.cash).toBe(20)
+    expect(result.typeTotals.etf).toBe(120)
+    expect(result.typeTotals.stock).toBe(130)
+    expect(result.typeTotals.unclassified).toBe(0)
+    expect(result.strategyTotals.core).toBe(200)
+    expect(result.strategyTotals.growth).toBe(50)
+    expect(result.strategyTotals.unclassified).toBe(0)
+    expect(result.coreBreakdown.coreEtfBroad).toBe(0)
+    expect(result.coreBreakdown.coreEtfTech).toBe(120)
+    expect(result.coreBreakdown.coreEtfUnclassified).toBe(0)
+    expect(result.coreBreakdown.coreStock).toBe(80)
+    expect(result.growthThemes).toEqual([{ name: 'space', totalDollar: 50 }])
+  })
+
+  it('defaults missing ticker targets to zero', () => {
+    const result = buildTargetTaxonomyBreakdown({
+      rows: ROWS,
+      taxonomyByTicker: indexTickerTaxonomyByTicker(TAXONOMY),
+      targetDollarByTicker: {},
+    })
+
+    expect(result.typeTotals.cash).toBe(0)
+    expect(result.typeTotals.etf).toBe(0)
+    expect(result.typeTotals.stock).toBe(0)
+    expect(result.typeTotals.unclassified).toBe(0)
+    expect(result.strategyTotals.core).toBe(0)
+    expect(result.strategyTotals.growth).toBe(0)
+    expect(result.strategyTotals.unclassified).toBe(0)
+    expect(result.growthThemes).toEqual([])
   })
 })

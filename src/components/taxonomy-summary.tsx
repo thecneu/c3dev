@@ -1,35 +1,46 @@
 import { type ReactNode } from 'react'
 
+import {
+  type SummaryDisplay,
+  buildSummaryDisplay,
+  normalizeThemeName,
+  summaryDeltaClassName,
+} from '@/helpers/taxonomy-summary'
 import { type TaxonomyBreakdown } from '@/lib/taxonomy'
 import { formatThemeDisplayName } from '@/lib/theme-label'
 
 type TaxonomySummaryProps = {
   breakdown: TaxonomyBreakdown
+  targetBreakdown: TaxonomyBreakdown
 }
-
-const MONEY_FORMATTER = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-  maximumFractionDigits: 2,
-})
-const PERCENT_FORMATTER = new Intl.NumberFormat('en-US', {
-  style: 'percent',
-  maximumFractionDigits: 1,
-})
-
-export function TaxonomySummary({ breakdown }: TaxonomySummaryProps) {
+export function TaxonomySummary({ breakdown, targetBreakdown }: TaxonomySummaryProps) {
   const totalDollar =
     breakdown.typeTotals.cash +
     breakdown.typeTotals.etf +
     breakdown.typeTotals.stock +
     breakdown.typeTotals.unclassified
+  const targetTotalDollar =
+    targetBreakdown.typeTotals.cash +
+    targetBreakdown.typeTotals.etf +
+    targetBreakdown.typeTotals.stock +
+    targetBreakdown.typeTotals.unclassified
   const cashTotalDollar = breakdown.typeTotals.cash
+  const targetCashTotalDollar = targetBreakdown.typeTotals.cash
   const coreTotalDollar = breakdown.strategyTotals.core
+  const targetCoreTotalDollar = targetBreakdown.strategyTotals.core
   const growthTotalDollar = breakdown.strategyTotals.growth
+  const targetGrowthTotalDollar = targetBreakdown.strategyTotals.growth
   const coreEtfBroadAndTechTotal =
     breakdown.coreBreakdown.coreEtfBroad + breakdown.coreBreakdown.coreEtfTech
-  const corePercentOfTotal = totalDollar > 0 ? coreTotalDollar / totalDollar : 0
-  const growthPercentOfTotal = totalDollar > 0 ? growthTotalDollar / totalDollar : 0
+  const targetCoreEtfBroadAndTechTotal =
+    targetBreakdown.coreBreakdown.coreEtfBroad + targetBreakdown.coreBreakdown.coreEtfTech
+  const targetGrowthThemeDollarByName = targetBreakdown.growthThemes.reduce<Record<string, number>>(
+    (accumulator, theme) => {
+      accumulator[normalizeThemeName(theme.name)] = theme.totalDollar
+      return accumulator
+    },
+    {},
+  )
 
   return (
     <section className="border-border space-y-3 rounded-md border p-3">
@@ -43,22 +54,36 @@ export function TaxonomySummary({ breakdown }: TaxonomySummaryProps) {
       <div className="grid gap-3 lg:grid-cols-2">
         <div className="lg:col-span-2">
           <BreakdownCard title="By Type">
-            <BreakdownRow label="Total" value={totalDollar} totalDollar={totalDollar} emphasize />
+            <BreakdownRow
+              label="Total"
+              value={totalDollar}
+              targetValue={targetTotalDollar}
+              totalDollar={totalDollar}
+              emphasize
+            />
             <BreakdownRow
               label="Cash"
               value={breakdown.typeTotals.cash}
+              targetValue={targetBreakdown.typeTotals.cash}
               totalDollar={totalDollar}
             />
-            <BreakdownRow label="ETF" value={breakdown.typeTotals.etf} totalDollar={totalDollar} />
+            <BreakdownRow
+              label="ETF"
+              value={breakdown.typeTotals.etf}
+              targetValue={targetBreakdown.typeTotals.etf}
+              totalDollar={totalDollar}
+            />
             <BreakdownRow
               label="Stock"
               value={breakdown.typeTotals.stock}
+              targetValue={targetBreakdown.typeTotals.stock}
               totalDollar={totalDollar}
             />
             {breakdown.typeTotals.unclassified > 0 ? (
               <BreakdownRow
                 label="Unclassified"
                 value={breakdown.typeTotals.unclassified}
+                targetValue={targetBreakdown.typeTotals.unclassified}
                 totalDollar={totalDollar}
               />
             ) : null}
@@ -71,10 +96,21 @@ export function TaxonomySummary({ breakdown }: TaxonomySummaryProps) {
               isFirst
               label="Cash"
               value={cashTotalDollar}
+              targetValue={targetCashTotalDollar}
               totalDollar={totalDollar}
             />
-            <BreakdownRow label="Core" value={coreTotalDollar} totalDollar={totalDollar} />
-            <BreakdownRow label="Growth" value={growthTotalDollar} totalDollar={totalDollar} />
+            <BreakdownRow
+              label="Core"
+              value={coreTotalDollar}
+              targetValue={targetCoreTotalDollar}
+              totalDollar={totalDollar}
+            />
+            <BreakdownRow
+              label="Growth"
+              value={growthTotalDollar}
+              targetValue={targetGrowthTotalDollar}
+              totalDollar={totalDollar}
+            />
           </BreakdownCard>
         </div>
 
@@ -82,29 +118,42 @@ export function TaxonomySummary({ breakdown }: TaxonomySummaryProps) {
           <BreakdownCard
             popHeader
             title="Core"
-            rightLabel={`${MONEY_FORMATTER.format(coreTotalDollar)} (${PERCENT_FORMATTER.format(corePercentOfTotal)})`}
+            rightSummary={buildSummaryDisplay({
+              value: coreTotalDollar,
+              targetValue: targetCoreTotalDollar,
+              totalDollar,
+            })}
           >
             <BreakdownRow
               label="ETF - Broad"
               value={breakdown.coreBreakdown.coreEtfBroad}
+              targetValue={targetBreakdown.coreBreakdown.coreEtfBroad}
               totalDollar={totalDollar}
             />
             <BreakdownRow
               label="ETF - Tech"
               value={breakdown.coreBreakdown.coreEtfTech}
+              targetValue={targetBreakdown.coreBreakdown.coreEtfTech}
               totalDollar={totalDollar}
             />
             {breakdown.coreBreakdown.coreEtfUnclassified > 0 ? (
               <BreakdownRow
                 label="ETF - Unclassified"
                 value={breakdown.coreBreakdown.coreEtfUnclassified}
+                targetValue={targetBreakdown.coreBreakdown.coreEtfUnclassified}
                 totalDollar={totalDollar}
               />
             ) : null}
-            <BreakdownRow label="ETF" value={coreEtfBroadAndTechTotal} totalDollar={totalDollar} />
+            <BreakdownRow
+              label="ETF"
+              value={coreEtfBroadAndTechTotal}
+              targetValue={targetCoreEtfBroadAndTechTotal}
+              totalDollar={totalDollar}
+            />
             <BreakdownRow
               label="Stock"
               value={breakdown.coreBreakdown.coreStock}
+              targetValue={targetBreakdown.coreBreakdown.coreStock}
               totalDollar={totalDollar}
             />
           </BreakdownCard>
@@ -115,7 +164,11 @@ export function TaxonomySummary({ breakdown }: TaxonomySummaryProps) {
         emptyLabel="No growth positions yet."
         isEmpty={breakdown.growthThemes.length === 0}
         popHeader
-        rightLabel={`${MONEY_FORMATTER.format(growthTotalDollar)} (${PERCENT_FORMATTER.format(growthPercentOfTotal)})`}
+        rightSummary={buildSummaryDisplay({
+          value: growthTotalDollar,
+          targetValue: targetGrowthTotalDollar,
+          totalDollar,
+        })}
         title="Growth"
       >
         {breakdown.growthThemes.map((theme) => (
@@ -123,6 +176,7 @@ export function TaxonomySummary({ breakdown }: TaxonomySummaryProps) {
             key={theme.name}
             label={formatThemeDisplayName(theme.name)}
             value={theme.totalDollar}
+            targetValue={targetGrowthThemeDollarByName[normalizeThemeName(theme.name)] ?? 0}
             totalDollar={totalDollar}
           />
         ))}
@@ -136,7 +190,7 @@ type BreakdownCardProps = {
   emptyLabel?: string
   isEmpty?: boolean
   popHeader?: boolean
-  rightLabel?: string
+  rightSummary?: SummaryDisplay
   showHeader?: boolean
   title: string
 }
@@ -146,7 +200,7 @@ function BreakdownCard({
   emptyLabel = 'No rows to show.',
   isEmpty = false,
   popHeader = false,
-  rightLabel,
+  rightSummary,
   showHeader = true,
   title,
 }: BreakdownCardProps) {
@@ -161,7 +215,12 @@ function BreakdownCard({
           }
         >
           <h3 className="text-sm font-semibold">{title}</h3>
-          {rightLabel ? <p className="text-sm font-semibold">{rightLabel}</p> : null}
+          {rightSummary ? (
+            <div className="text-right">
+              <p className="text-sm font-semibold">{rightSummary.valueLabel}</p>
+              <p className={summaryDeltaClassName(rightSummary.deltaTone)}>{rightSummary.deltaLabel}</p>
+            </div>
+          ) : null}
         </div>
       ) : null}
       {isEmpty ? (
@@ -180,6 +239,7 @@ type BreakdownRowProps = {
   isFirst?: boolean
   label: string
   totalDollar: number
+  targetValue: number
   value: number
 }
 
@@ -188,16 +248,21 @@ function BreakdownRow({
   isFirst = false,
   label,
   totalDollar,
+  targetValue,
   value,
 }: BreakdownRowProps) {
-  const percentOfTotal = totalDollar > 0 ? value / totalDollar : 0
-  const valueLabel = `${MONEY_FORMATTER.format(value)} (${PERCENT_FORMATTER.format(percentOfTotal)})`
+  const summary = buildSummaryDisplay({
+    value,
+    targetValue,
+    totalDollar,
+  })
 
   return (
     <tr className={isFirst ? '' : 'border-border border-t'}>
       <td className={emphasize ? 'px-1 py-1.5 font-semibold' : 'px-1 py-1.5'}>{label}</td>
-      <td className={emphasize ? 'px-1 py-1.5 text-right font-semibold' : 'px-1 py-1.5 text-right'}>
-        {valueLabel}
+      <td className="px-1 py-1.5 text-right">
+        <p className={emphasize ? 'font-semibold' : undefined}>{summary.valueLabel}</p>
+        <p className={summaryDeltaClassName(summary.deltaTone)}>{summary.deltaLabel}</p>
       </td>
     </tr>
   )

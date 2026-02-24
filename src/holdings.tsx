@@ -34,7 +34,11 @@ import {
   buildHoldingsLeadPercentByTicker,
   buildHoldingsTargetPercentOfContextByTicker,
 } from '@/lib/holdings-theme-context'
-import { buildTaxonomyBreakdown, indexTickerTaxonomyByTicker } from '@/lib/taxonomy'
+import {
+  buildTargetTaxonomyBreakdown,
+  buildTaxonomyBreakdown,
+  indexTickerTaxonomyByTicker,
+} from '@/lib/taxonomy'
 
 const EMPTY_POSITIONS: PortfolioPosition[] = []
 
@@ -160,6 +164,15 @@ export function HomePage() {
       }),
     [tableRowsResult.rows, taxonomyByTicker],
   )
+  const targetTaxonomyBreakdown = useMemo(
+    () =>
+      buildTargetTaxonomyBreakdown({
+        rows: tableRowsResult.rows,
+        taxonomyByTicker,
+        targetDollarByTicker: targetDollarByTickerRaw,
+      }),
+    [tableRowsResult.rows, targetDollarByTickerRaw, taxonomyByTicker],
+  )
 
   const handlePortfolioRetry = useCallback(() => {
     void portfolioViewQuery.refetch()
@@ -253,7 +266,10 @@ export function HomePage() {
               ) : null}
 
               {!tickerTaxonomyQuery.isLoading && !tickerTaxonomyQuery.error ? (
-                <TaxonomySummary breakdown={taxonomyBreakdown} />
+                <TaxonomySummary
+                  breakdown={taxonomyBreakdown}
+                  targetBreakdown={targetTaxonomyBreakdown}
+                />
               ) : null}
             </aside>
           </section>
