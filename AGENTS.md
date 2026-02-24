@@ -7,7 +7,7 @@ Build a portfolio intelligence app that answers: "What should I buy today for DC
 ## Scope Gate (Hard)
 
 - Work inside the active roadmap phase only.
-- Current active phase: `0.4` (`docs/ROADMAP.md`, `docs/tasks/PHASE-0.4.md`).
+- Current active phase: `0.5` (`docs/ROADMAP.md`, `docs/tasks/PHASE-0.5.md`).
 - Frontend-first product iteration remains default.
 - Do not start Postgres/GraphQL/auth platform work in this phase.
 
@@ -38,7 +38,7 @@ Build a portfolio intelligence app that answers: "What should I buy today for DC
 ## Workflow For Build Requests
 
 1. Read `docs/ROADMAP.md` and confirm task is in active phase.
-2. Pick one smallest shippable slice and track it in `docs/tasks/PHASE-0.4.md`.
+2. Pick one smallest shippable slice and track it in the active board (`docs/tasks/PHASE-X.md`).
 3. Implement vertically when behavior changes (data -> state/hook -> UI -> tests).
 4. Run checks proportional to change size:
 - Tiny/localized docs or single-line safe edits: checks optional.
@@ -47,6 +47,11 @@ Build a portfolio intelligence app that answers: "What should I buy today for DC
 5. Update docs when decisions or scope change:
 - `docs/guide.md`: rationale/tradeoffs for non-trivial changes.
 - `docs/ROADMAP.md`: only when phase direction/progress materially changes.
+6. On phase rollover, archive and clean up docs in the same change:
+- Move completed phase board content into `docs/PHASELOG.md` under a new phase section.
+- Remove the completed board file from `docs/tasks/`.
+- Update `docs/ROADMAP.md` to point `Active phase execution board` at the new `docs/tasks/PHASE-X.md`.
+- `docs/tasks/` must contain exactly one active `PHASE-*.md` file after rollover.
 
 ## React + TypeScript Standards (Hard)
 
