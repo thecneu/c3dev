@@ -456,3 +456,19 @@ This file is a running tutorial log that explains implementation decisions, not 
 - 2) Users who prefer all-owners view need either explicit URL owners or a one-click filter update.
 - Follow-ups:
 - 1) If needed, add a quick `All Owners` preset action near filters.
+
+### 2026-02-24 - Taxonomy metadata + theme management vertical slice
+- Phase: 0.3
+- Summary: Added backend-owned ticker taxonomy (`asset_type`, `strategy_bucket`, `theme`) with seed/migration support, new API endpoints for taxonomy read/write and theme CRUD, tagging-page controls for per-ticker save and theme create/rename/delete, and home-page taxonomy summary cards with unclassified fallback behavior.
+- Why this approach: Putting taxonomy rules in backend keeps constraints consistent (`cash` cannot be tagged, unclassified hierarchy must stay empty, core ETFs require `broad|tech`) while keeping frontend focused on typed adapters, query hooks, and rendering.
+- Alternatives considered:
+- 1) Keep taxonomy in frontend/localStorage for Phase 0.3 and migrate later.
+- 2) Introduce a dedicated `core_etf_style` column instead of using `theme`.
+- 3) Keep themes static with no CRUD.
+- Tradeoffs:
+- 1) Taxonomy now depends on backend availability for edit flows.
+- 2) Theme deletion currently reassigns affected tickers to unclassified (`theme_id = NULL`) without audit history.
+- 3) Added API/query/component surface area increased lint/test strictness and callback memoization overhead.
+- Follow-ups:
+- 1) Add focused endpoint tests for taxonomy/theme API routes (happy path + validation failures).
+- 2) If multi-user scope expands, replace static owner assumptions (`me`, `wife`) with DB-driven owner metadata.

@@ -2,12 +2,18 @@ import { useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 
 import { usePortfolioFilterUrlState } from '@/adapters/portfolio-filter-url'
-import { useFailedPriceRetryCoordinator, usePortfolioPricesQuery, usePortfolioViewQuery } from '@/adapters/portfolio-hooks'
+import {
+  useFailedPriceRetryCoordinator,
+  usePortfolioPricesQuery,
+  usePortfolioViewQuery,
+  useTickerTaxonomyQuery,
+} from '@/adapters/portfolio-hooks'
 import { HoldingsTable } from '@/components/holdings-table/holdings-table'
 import { OwnerSummary } from '@/components/owner-summary/owner-summary'
 import { PortfolioFilters } from '@/components/portfolio-filters/portfolio-filters'
 import { PortfolioLoadingSkeleton } from '@/components/portfolio-loading-skeleton/portfolio-loading-skeleton'
 import { QueryError } from '@/components/query-error/query-error'
+import { TaxonomySummary, TaxonomySummarySkeleton } from '@/components/taxonomy-summary/taxonomy-summary'
 import { Button } from '@/components/ui/button'
 import { GearIcon } from '@/components/ui/gear-icon'
 import {
@@ -15,6 +21,7 @@ import {
   buildAggregatedTableRows,
   buildOwnerSummary,
 } from '@/lib/portfolio-view'
+import { buildTaxonomyBreakdown, indexTickerTaxonomyByTicker } from '@/lib/taxonomy'
 
 const EMPTY_POSITIONS: PortfolioPosition[] = []
 
@@ -29,6 +36,7 @@ export function HomePage() {
   } = usePortfolioFilterUrlState()
 
   const portfolioViewQuery = usePortfolioViewQuery()
+  const tickerTaxonomyQuery = useTickerTaxonomyQuery()
   const positions = portfolioViewQuery.data?.positions ?? EMPTY_POSITIONS
 
   const tickers = useMemo(
@@ -63,6 +71,15 @@ export function HomePage() {
         sort: tableSort,
       }),
     [failedPriceRetry.prices, positions, selectedAccounts, selectedOwners, tableSort],
+  )
+
+  const taxonomyBreakdown = useMemo(
+    () =>
+      buildTaxonomyBreakdown({
+        rows: tableRowsResult.rows,
+        taxonomyByTicker: indexTickerTaxonomyByTicker(tickerTaxonomyQuery.data?.tickers ?? []),
+      }),
+    [tableRowsResult.rows, tickerTaxonomyQuery.data?.tickers],
   )
 
   const priceStats = useMemo(() => {
@@ -107,6 +124,10 @@ export function HomePage() {
   const handlePricesRetry = useCallback(() => {
     void pricesQuery.refetch()
   }, [pricesQuery])
+
+  const handleTickerTaxonomyRetry = useCallback(() => {
+    void tickerTaxonomyQuery.refetch()
+  }, [tickerTaxonomyQuery])
 
   const handleRetryFailedQuotes = useCallback(() => {
     void retryFailedNow()
@@ -161,6 +182,20 @@ export function HomePage() {
             selectedTotalDollar={tableRowsResult.selectedTotalDollar}
             sort={tableSort}
           />
+
+          {tickerTaxonomyQuery.isLoading ? <TaxonomySummarySkeleton /> : null}
+
+          {tickerTaxonomyQuery.error ? (
+            <QueryError
+              title='Failed to load taxonomy breakdown'
+              message={tickerTaxonomyQuery.error.message}
+              onRetry={handleTickerTaxonomyRetry}
+            />
+          ) : null}
+
+          {!tickerTaxonomyQuery.isLoading && !tickerTaxonomyQuery.error ? (
+            <TaxonomySummary breakdown={taxonomyBreakdown} />
+          ) : null}
 
           {tickers.length > 0 ? (
             <section className='rounded-md border border-border p-3 text-sm text-muted-foreground'>

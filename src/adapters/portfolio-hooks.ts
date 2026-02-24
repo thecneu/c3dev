@@ -7,10 +7,17 @@ import {
   type ImportPreviewResponse,
   type PortfolioViewData,
   type PriceItem,
+  type TickerTaxonomyData,
+  type UpdateTickerTaxonomyPayload,
+  createTheme,
+  deleteTheme,
   fetchPortfolioView,
   fetchPrices,
+  fetchTickerTaxonomy,
   importOwnerRows,
   previewOwnerImport,
+  renameTheme,
+  updateTickerTaxonomy,
 } from '@/adapters/backend-api'
 import {
   FAST_RETRY_DELAYS_MS,
@@ -24,6 +31,14 @@ export function usePortfolioViewQuery(): UseQueryResult<PortfolioViewData, Error
   return useQuery<PortfolioViewData, Error>({
     queryKey: queryKeys.portfolioView(),
     queryFn: fetchPortfolioView,
+    staleTime: 30_000,
+  })
+}
+
+export function useTickerTaxonomyQuery(): UseQueryResult<TickerTaxonomyData, Error> {
+  return useQuery<TickerTaxonomyData, Error>({
+    queryKey: queryKeys.tickerTaxonomy(),
+    queryFn: fetchTickerTaxonomy,
     staleTime: 30_000,
   })
 }
@@ -216,6 +231,67 @@ export function useImportOwnerRowsMutation(): UseMutationResult<
     mutationFn: importOwnerRows,
     onSuccess: (nextView) => {
       queryClient.setQueryData(queryKeys.portfolioView(), nextView)
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
+    },
+  })
+}
+
+export function useUpdateTickerTaxonomyMutation(): UseMutationResult<
+  void,
+  Error,
+  { ticker: string; payload: UpdateTickerTaxonomyPayload }
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, Error, { ticker: string; payload: UpdateTickerTaxonomyPayload }>({
+    mutationFn: async ({ ticker, payload }) => {
+      await updateTickerTaxonomy(ticker, payload)
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
+    },
+  })
+}
+
+export function useCreateThemeMutation(): UseMutationResult<void, Error, { name: string }> {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, Error, { name: string }>({
+    mutationFn: async ({ name }) => {
+      await createTheme(name)
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
+    },
+  })
+}
+
+export function useRenameThemeMutation(): UseMutationResult<
+  void,
+  Error,
+  { themeId: number; name: string }
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, Error, { themeId: number; name: string }>({
+    mutationFn: async ({ themeId, name }) => {
+      await renameTheme(themeId, name)
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
+    },
+  })
+}
+
+export function useDeleteThemeMutation(): UseMutationResult<void, Error, { themeId: number }> {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, Error, { themeId: number }>({
+    mutationFn: async ({ themeId }) => {
+      await deleteTheme(themeId)
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
     },
   })
 }

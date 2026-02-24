@@ -13,14 +13,25 @@ from .models import (
     ImportPreviewResponse,
     PortfolioViewResponse,
     PricesResponse,
+    ThemeOptionResponse,
+    ThemeUpsertRequest,
+    TickerTaxonomyItemResponse,
+    TickerTaxonomyResponse,
+    UpdateTickerTaxonomyRequest,
 )
 from .prices import FinnhubPriceService
 from .repository import (
+    create_theme,
+    delete_theme,
     ensure_seed_snapshot_from_db,
+    ensure_taxonomy_seeds,
     fetch_import_preview,
     fetch_portfolio_view,
+    fetch_ticker_taxonomy,
+    rename_theme,
     restore_seed_imports_if_empty,
     save_owner_import,
+    save_ticker_taxonomy,
 )
 from .settings import load_env_file
 
@@ -32,6 +43,7 @@ logger = logging.getLogger(__name__)
 async def lifespan(_app: FastAPI):
     load_env_file()
     init_db()
+    ensure_taxonomy_seeds()
     restored_count = restore_seed_imports_if_empty()
     if restored_count > 0:
         logger.info("Restored %s owner import payload(s) from local seed file.", restored_count)
@@ -66,6 +78,47 @@ def health() -> dict[str, str]:
 @app.get("/api/portfolio-view", response_model=PortfolioViewResponse)
 def get_portfolio_view() -> PortfolioViewResponse:
     return fetch_portfolio_view()
+
+
+@app.get("/api/ticker-taxonomy", response_model=TickerTaxonomyResponse)
+def get_ticker_taxonomy() -> TickerTaxonomyResponse:
+    return fetch_ticker_taxonomy()
+
+
+@app.put("/api/ticker-taxonomy/{symbol}", response_model=TickerTaxonomyItemResponse)
+def put_ticker_taxonomy(
+    symbol: str,
+    payload: UpdateTickerTaxonomyRequest,
+) -> TickerTaxonomyItemResponse:
+    try:
+        return save_ticker_taxonomy(symbol, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/themes", response_model=ThemeOptionResponse)
+def post_theme(payload: ThemeUpsertRequest) -> ThemeOptionResponse:
+    try:
+        return create_theme(payload.name)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.patch("/api/themes/{theme_id}", response_model=ThemeOptionResponse)
+def patch_theme(theme_id: int, payload: ThemeUpsertRequest) -> ThemeOptionResponse:
+    try:
+        return rename_theme(theme_id, payload.name)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.delete("/api/themes/{theme_id}")
+def remove_theme(theme_id: int) -> dict[str, str]:
+    try:
+        delete_theme(theme_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"status": "ok"}
 
 
 @app.post("/api/import-owner", response_model=PortfolioViewResponse)

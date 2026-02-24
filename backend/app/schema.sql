@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS categories (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE,
     level TEXT NOT NULL CHECK(level IN ('bucket', 'theme')),
-    parent_id INTEGER REFERENCES categories(id)
+    parent_id INTEGER REFERENCES categories(id),
+    is_system INTEGER NOT NULL DEFAULT 0 CHECK(is_system IN (0, 1))
 );
 
 CREATE TABLE IF NOT EXISTS tickers (
@@ -25,6 +26,7 @@ CREATE TABLE IF NOT EXISTS tickers (
     symbol TEXT NOT NULL UNIQUE,
     name TEXT,
     type TEXT NOT NULL CHECK(type IN ('stock', 'etf', 'crypto', 'cash')),
+    asset_type TEXT CHECK(asset_type IN ('stock', 'etf')),
     bucket_id INTEGER REFERENCES categories(id),
     theme_id INTEGER REFERENCES categories(id)
 );

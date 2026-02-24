@@ -1,6 +1,7 @@
 export const queryKeys = {
   portfolioView: () => ['portfolio-view'] as const,
   prices: (symbols: readonly string[]) => ['prices', normalizeSymbolKey(symbols)] as const,
+  tickerTaxonomy: () => ['ticker-taxonomy'] as const,
 }
 
 function normalizeSymbolKey(symbols: readonly string[]): string {

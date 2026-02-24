@@ -1,5 +1,11 @@
 import { type OwnerId } from '@/lib/model'
 import { type PortfolioPosition } from '@/lib/portfolio-view'
+import {
+  type StrategyBucket,
+  type TaxonomyAssetType,
+  type ThemeOption,
+  type TickerTaxonomyItem,
+} from '@/lib/taxonomy'
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000'
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? DEFAULT_API_BASE_URL).replace(/\/$/, '')
@@ -57,6 +63,18 @@ export interface ImportPreviewResponse {
   sampleRows: BackendImportedHoldingRow[]
 }
 
+export interface TickerTaxonomyData {
+  tickers: TickerTaxonomyItem[]
+  buckets: StrategyBucket[]
+  themes: ThemeOption[]
+}
+
+export interface UpdateTickerTaxonomyPayload {
+  assetType: TaxonomyAssetType | null
+  strategyBucket: StrategyBucket | null
+  themeId: number | null
+}
+
 interface PricesResponse {
   prices: PriceItem[]
 }
@@ -96,6 +114,46 @@ export async function fetchPrices(symbols: string[]): Promise<Record<string, Pri
     map[item.symbol] = item
     return map
   }, {})
+}
+
+export async function fetchTickerTaxonomy(): Promise<TickerTaxonomyData> {
+  return parseTickerTaxonomyData(await fetchJson('/api/ticker-taxonomy'))
+}
+
+export async function updateTickerTaxonomy(
+  ticker: string,
+  payload: UpdateTickerTaxonomyPayload,
+): Promise<TickerTaxonomyItem> {
+  return parseTickerTaxonomyItem(
+    await fetchJson(`/api/ticker-taxonomy/${encodeURIComponent(ticker)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  )
+}
+
+export async function createTheme(name: string): Promise<ThemeOption> {
+  return parseThemeOption(
+    await fetchJson('/api/themes', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  )
+}
+
+export async function renameTheme(themeId: number, name: string): Promise<ThemeOption> {
+  return parseThemeOption(
+    await fetchJson(`/api/themes/${themeId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }),
+  )
+}
+
+export async function deleteTheme(themeId: number): Promise<void> {
+  await fetchJson(`/api/themes/${themeId}`, {
+    method: 'DELETE',
+  })
 }
 
 async function fetchJson(path: string, init?: RequestInit): Promise<unknown> {
@@ -210,6 +268,40 @@ function parseImportedHoldingRow(raw: unknown): BackendImportedHoldingRow {
   }
 }
 
+function parseTickerTaxonomyData(raw: unknown): TickerTaxonomyData {
+  const record = readRecord(raw, 'ticker taxonomy response')
+  const tickers = readArray(record.tickers, 'tickerTaxonomy.tickers').map(parseTickerTaxonomyItem)
+  const buckets = readArray(record.buckets, 'tickerTaxonomy.buckets').map(readStrategyBucket)
+  const themes = readArray(record.themes, 'tickerTaxonomy.themes').map(parseThemeOption)
+
+  return {
+    tickers,
+    buckets,
+    themes,
+  }
+}
+
+function parseTickerTaxonomyItem(raw: unknown): TickerTaxonomyItem {
+  const record = readRecord(raw, 'ticker taxonomy item')
+  return {
+    ticker: readString(record.ticker, 'tickerTaxonomyItem.ticker'),
+    isCash: readBoolean(record.isCash, 'tickerTaxonomyItem.isCash'),
+    assetType: readTaxonomyAssetTypeOrNull(record.assetType),
+    strategyBucket: readStrategyBucketOrNull(record.strategyBucket),
+    themeId: readPositiveNumberOrNull(record.themeId, 'tickerTaxonomyItem.themeId'),
+    themeName: readStringOrNull(record.themeName, 'tickerTaxonomyItem.themeName'),
+  }
+}
+
+function parseThemeOption(raw: unknown): ThemeOption {
+  const record = readRecord(raw, 'theme option')
+  return {
+    id: readPositiveNumber(record.id, 'theme.id'),
+    name: readString(record.name, 'theme.name'),
+    isSystem: readBoolean(record.isSystem, 'theme.isSystem'),
+  }
+}
+
 function readRecord(value: unknown, field: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error(`Invalid ${field} format.`)
@@ -245,6 +337,30 @@ function readPriceSource(value: unknown): 'live' | 'stale' | 'error' {
   throw new Error('Invalid price source value.')
 }
 
+function readTaxonomyAssetTypeOrNull(value: unknown): TaxonomyAssetType | null {
+  if (value === null) {
+    return null
+  }
+  if (value === 'stock' || value === 'etf') {
+    return value
+  }
+  throw new Error('Invalid taxonomy assetType value.')
+}
+
+function readStrategyBucketOrNull(value: unknown): StrategyBucket | null {
+  if (value === null) {
+    return null
+  }
+  return readStrategyBucket(value)
+}
+
+function readStrategyBucket(value: unknown): StrategyBucket {
+  if (value === 'core' || value === 'growth') {
+    return value
+  }
+  throw new Error('Invalid strategy bucket value.')
+}
+
 function readString(value: unknown, field: string): string {
   if (typeof value !== 'string') {
     throw new Error(`Invalid ${field} format.`)
@@ -271,6 +387,21 @@ function readNumberOrNull(value: unknown, field: string): number | null {
     return null
   }
   return readNumber(value, field)
+}
+
+function readPositiveNumber(value: unknown, field: string): number {
+  const parsed = readNumber(value, field)
+  if (parsed <= 0) {
+    throw new Error(`Invalid ${field} format.`)
+  }
+  return parsed
+}
+
+function readPositiveNumberOrNull(value: unknown, field: string): number | null {
+  if (value === null) {
+    return null
+  }
+  return readPositiveNumber(value, field)
 }
 
 function readBoolean(value: unknown, field: string): boolean {

@@ -9,6 +9,7 @@ from typing import Literal
 from .db import get_connection
 from .models import (
     AccountType,
+    AssetType,
     ImportedHoldingRow,
     ImportOwnerRequest,
     ImportPreviewAccountBreakdownResponse,
@@ -17,6 +18,11 @@ from .models import (
     OwnerName,
     PortfolioPositionResponse,
     PortfolioViewResponse,
+    StrategyBucket,
+    ThemeOptionResponse,
+    TickerTaxonomyItemResponse,
+    TickerTaxonomyResponse,
+    UpdateTickerTaxonomyRequest,
 )
 from .seed import load_seed_payloads, save_owner_seed, seed_file_exists
 
@@ -37,6 +43,22 @@ ACCOUNT_TO_PORTFOLIO_NAME: dict[AccountType, str] = {
     "trad": "Traditional IRA",
     "roth": "Roth IRA",
 }
+BUCKETS: tuple[StrategyBucket, ...] = ("core", "growth")
+CORE_ETF_THEME_NAMES: set[str] = {"broad", "tech"}
+SEED_THEME_NAMES: tuple[str, ...] = (
+    "broad",
+    "tech",
+    "data center",
+    "energy",
+    "crypto",
+    "biotech",
+    "quantum",
+    "drones/defense",
+    "semis",
+    "space",
+    "hardware",
+)
+SYSTEM_THEME_NAMES: set[str] = {"broad", "tech"}
 
 
 @dataclass(slots=True)
@@ -151,6 +173,280 @@ def fetch_portfolio_view() -> PortfolioViewResponse:
                 positions.extend(_build_positions(owner, account, holdings))
 
         return PortfolioViewResponse(positions=positions)
+
+
+def ensure_taxonomy_seeds() -> None:
+    with get_connection() as connection:
+        for bucket in BUCKETS:
+            connection.execute(
+                """
+                INSERT INTO categories (name, level, parent_id, is_system)
+                VALUES (?, 'bucket', NULL, 1)
+                ON CONFLICT(name) DO UPDATE
+                SET level = excluded.level, is_system = excluded.is_system
+                """,
+                (bucket,),
+            )
+
+        for theme_name in SEED_THEME_NAMES:
+            is_system = 1 if theme_name in SYSTEM_THEME_NAMES else 0
+            connection.execute(
+                """
+                INSERT INTO categories (name, level, parent_id, is_system)
+                VALUES (?, 'theme', NULL, ?)
+                ON CONFLICT(name) DO UPDATE
+                SET level = excluded.level, is_system = excluded.is_system
+                """,
+                (theme_name, is_system),
+            )
+
+
+def fetch_ticker_taxonomy() -> TickerTaxonomyResponse:
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                t.symbol AS symbol,
+                t.type AS ticker_type,
+                t.asset_type AS asset_type,
+                b.name AS bucket_name,
+                th.id AS theme_id,
+                th.name AS theme_name
+            FROM tickers t
+            LEFT JOIN categories b ON b.id = t.bucket_id
+            LEFT JOIN categories th ON th.id = t.theme_id
+            ORDER BY t.symbol ASC
+            """
+        ).fetchall()
+
+        themes = connection.execute(
+            """
+            SELECT id, name, is_system
+            FROM categories
+            WHERE level = 'theme'
+            ORDER BY is_system DESC, name ASC
+            """
+        ).fetchall()
+
+    return TickerTaxonomyResponse(
+        tickers=[
+            TickerTaxonomyItemResponse(
+                ticker=str(row["symbol"]),
+                isCash=str(row["ticker_type"]) == "cash" or str(row["symbol"]) == "CASH",
+                assetType=_read_asset_type(row["asset_type"]),
+                strategyBucket=_read_strategy_bucket(row["bucket_name"]),
+                themeId=int(row["theme_id"]) if row["theme_id"] is not None else None,
+                themeName=str(row["theme_name"]) if row["theme_name"] is not None else None,
+            )
+            for row in rows
+        ],
+        buckets=list(BUCKETS),
+        themes=[
+            ThemeOptionResponse(
+                id=int(row["id"]),
+                name=str(row["name"]),
+                isSystem=bool(int(row["is_system"])),
+            )
+            for row in themes
+        ],
+    )
+
+
+def save_ticker_taxonomy(
+    symbol: str, payload: UpdateTickerTaxonomyRequest
+) -> TickerTaxonomyItemResponse:
+    normalized_symbol = _normalize_ticker_symbol(symbol)
+    if not normalized_symbol:
+        raise ValueError("Ticker symbol is required.")
+
+    with get_connection() as connection:
+        ticker_row = connection.execute(
+            """
+            SELECT id, symbol, type
+            FROM tickers
+            WHERE symbol = ?
+            """,
+            (normalized_symbol,),
+        ).fetchone()
+        if ticker_row is None:
+            raise ValueError(f"Ticker '{normalized_symbol}' not found.")
+
+        ticker_id = int(ticker_row["id"])
+        ticker_type = str(ticker_row["type"])
+        is_cash = ticker_type == "cash" or normalized_symbol == "CASH"
+
+        theme_name: str | None = None
+        if payload.themeId is not None:
+            theme_row = connection.execute(
+                """
+                SELECT id, name, level
+                FROM categories
+                WHERE id = ?
+                """,
+                (payload.themeId,),
+            ).fetchone()
+            if theme_row is None or str(theme_row["level"]) != "theme":
+                raise ValueError("Selected theme does not exist.")
+            theme_name = str(theme_row["name"])
+
+        _validate_taxonomy_combination(
+            is_cash=is_cash,
+            asset_type=payload.assetType,
+            strategy_bucket=payload.strategyBucket,
+            theme_name=theme_name,
+        )
+
+        bucket_id: int | None = None
+        if payload.strategyBucket is not None:
+            bucket_row = connection.execute(
+                """
+                SELECT id, level
+                FROM categories
+                WHERE name = ?
+                """,
+                (payload.strategyBucket,),
+            ).fetchone()
+            if bucket_row is None or str(bucket_row["level"]) != "bucket":
+                raise ValueError("Selected strategy bucket does not exist.")
+            bucket_id = int(bucket_row["id"])
+
+        connection.execute(
+            """
+            UPDATE tickers
+            SET
+                asset_type = ?,
+                bucket_id = ?,
+                theme_id = ?
+            WHERE id = ?
+            """,
+            (
+                payload.assetType,
+                bucket_id,
+                payload.themeId,
+                ticker_id,
+            ),
+        )
+
+    return fetch_ticker_taxonomy_item(normalized_symbol)
+
+
+def create_theme(name: str) -> ThemeOptionResponse:
+    normalized_name = _normalize_theme_name(name)
+    if not normalized_name:
+        raise ValueError("Theme name is required.")
+    if normalized_name in BUCKETS:
+        raise ValueError("Theme name conflicts with static strategy bucket names.")
+
+    try:
+        with get_connection() as connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO categories (name, level, parent_id, is_system)
+                VALUES (?, 'theme', NULL, 0)
+                """,
+                (normalized_name,),
+            )
+            theme_id = int(cursor.lastrowid)
+    except sqlite3.IntegrityError as exc:
+        raise ValueError(f"Theme '{normalized_name}' already exists.") from exc
+
+    return ThemeOptionResponse(id=theme_id, name=normalized_name, isSystem=False)
+
+
+def rename_theme(theme_id: int, name: str) -> ThemeOptionResponse:
+    normalized_name = _normalize_theme_name(name)
+    if not normalized_name:
+        raise ValueError("Theme name is required.")
+    if normalized_name in BUCKETS:
+        raise ValueError("Theme name conflicts with static strategy bucket names.")
+
+    with get_connection() as connection:
+        theme_row = connection.execute(
+            """
+            SELECT id, name, level, is_system
+            FROM categories
+            WHERE id = ?
+            """,
+            (theme_id,),
+        ).fetchone()
+        if theme_row is None or str(theme_row["level"]) != "theme":
+            raise ValueError("Theme not found.")
+        if int(theme_row["is_system"]) == 1:
+            raise ValueError("System themes cannot be renamed.")
+
+        try:
+            connection.execute(
+                """
+                UPDATE categories
+                SET name = ?
+                WHERE id = ?
+                """,
+                (normalized_name, theme_id),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(f"Theme '{normalized_name}' already exists.") from exc
+
+    return ThemeOptionResponse(id=theme_id, name=normalized_name, isSystem=False)
+
+
+def delete_theme(theme_id: int) -> None:
+    with get_connection() as connection:
+        theme_row = connection.execute(
+            """
+            SELECT id, level, is_system
+            FROM categories
+            WHERE id = ?
+            """,
+            (theme_id,),
+        ).fetchone()
+        if theme_row is None or str(theme_row["level"]) != "theme":
+            raise ValueError("Theme not found.")
+        if int(theme_row["is_system"]) == 1:
+            raise ValueError("System themes cannot be deleted.")
+
+        connection.execute(
+            """
+            UPDATE tickers
+            SET theme_id = NULL
+            WHERE theme_id = ?
+            """,
+            (theme_id,),
+        )
+        connection.execute(
+            "DELETE FROM categories WHERE id = ?",
+            (theme_id,),
+        )
+
+
+def fetch_ticker_taxonomy_item(symbol: str) -> TickerTaxonomyItemResponse:
+    with get_connection() as connection:
+        row = connection.execute(
+            """
+            SELECT
+                t.symbol AS symbol,
+                t.type AS ticker_type,
+                t.asset_type AS asset_type,
+                b.name AS bucket_name,
+                th.id AS theme_id,
+                th.name AS theme_name
+            FROM tickers t
+            LEFT JOIN categories b ON b.id = t.bucket_id
+            LEFT JOIN categories th ON th.id = t.theme_id
+            WHERE t.symbol = ?
+            """,
+            (symbol,),
+        ).fetchone()
+        if row is None:
+            raise ValueError(f"Ticker '{symbol}' not found.")
+
+    return TickerTaxonomyItemResponse(
+        ticker=str(row["symbol"]),
+        isCash=str(row["ticker_type"]) == "cash" or str(row["symbol"]) == "CASH",
+        assetType=_read_asset_type(row["asset_type"]),
+        strategyBucket=_read_strategy_bucket(row["bucket_name"]),
+        themeId=int(row["theme_id"]) if row["theme_id"] is not None else None,
+        themeName=str(row["theme_name"]) if row["theme_name"] is not None else None,
+    )
 
 
 def restore_seed_imports_if_empty() -> int:
@@ -591,6 +887,57 @@ def _count_import_entries(
     by_account: dict[AccountType, dict[str, ImportEntry]],
 ) -> int:
     return sum(len(entries) for entries in by_account.values())
+
+
+def _read_asset_type(raw: object) -> AssetType | None:
+    if raw is None:
+        return None
+    value = str(raw)
+    if value == "stock" or value == "etf":
+        return value
+    return None
+
+
+def _read_strategy_bucket(raw: object) -> StrategyBucket | None:
+    if raw is None:
+        return None
+    value = str(raw)
+    if value == "core" or value == "growth":
+        return value
+    return None
+
+
+def _normalize_theme_name(raw: str) -> str:
+    compact = " ".join(raw.strip().split())
+    return compact.lower()
+
+
+def _validate_taxonomy_combination(
+    *,
+    is_cash: bool,
+    asset_type: AssetType | None,
+    strategy_bucket: StrategyBucket | None,
+    theme_name: str | None,
+) -> None:
+    if is_cash:
+        if asset_type is not None or strategy_bucket is not None or theme_name is not None:
+            raise ValueError("Cash ticker taxonomy cannot include type, bucket, or theme.")
+        return
+
+    if asset_type is None:
+        if strategy_bucket is not None or theme_name is not None:
+            raise ValueError("Unclassified non-cash tickers must keep bucket and theme empty.")
+        return
+
+    if strategy_bucket is None and theme_name is not None:
+        raise ValueError("Theme cannot be set without a strategy bucket.")
+
+    if strategy_bucket == "core" and asset_type == "etf":
+        if theme_name is None:
+            raise ValueError("Core ETFs must use the 'broad' or 'tech' theme.")
+        normalized_theme_name = _normalize_theme_name(theme_name)
+        if normalized_theme_name not in CORE_ETF_THEME_NAMES:
+            raise ValueError("Core ETFs must use the 'broad' or 'tech' theme.")
 
 
 def _normalize_ticker_symbol(raw: str) -> str:

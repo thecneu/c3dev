@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 OwnerName = Literal["me", "wife"]
 AccountType = Literal["tax", "trad", "roth"]
+AssetType = Literal["stock", "etf"]
+StrategyBucket = Literal["core", "growth"]
 
 
 class ImportedHoldingRow(BaseModel):
@@ -63,6 +65,41 @@ class PortfolioPositionResponse(BaseModel):
 
 class PortfolioViewResponse(BaseModel):
     positions: list[PortfolioPositionResponse]
+
+
+class ThemeOptionResponse(BaseModel):
+    id: int
+    name: str
+    isSystem: bool
+
+
+class TickerTaxonomyItemResponse(BaseModel):
+    ticker: str
+    isCash: bool
+    assetType: AssetType | None
+    strategyBucket: StrategyBucket | None
+    themeId: int | None
+    themeName: str | None
+
+
+class TickerTaxonomyResponse(BaseModel):
+    tickers: list[TickerTaxonomyItemResponse]
+    buckets: list[StrategyBucket]
+    themes: list[ThemeOptionResponse]
+
+
+class UpdateTickerTaxonomyRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    assetType: AssetType | None = None
+    strategyBucket: StrategyBucket | None = None
+    themeId: int | None = Field(default=None, ge=1)
+
+
+class ThemeUpsertRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    name: str = Field(min_length=1)
 
 
 class PriceItemResponse(BaseModel):

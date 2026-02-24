@@ -51,14 +51,14 @@ Get useful daily visibility with import + live pricing + sort/filter views.
 - [x] Add holdings sort controls (`ticker`, `% 1D`, `total $`, `% of selected total`) with `CASH` pinned top for every sort.
 - [x] Persist home holdings sort in URL query params so refresh/share preserves table ordering.
 - [x] Default home owner filter to `me` when URL owner selection is missing or invalid.
-- [ ] Add sidebar taxonomy breakdown (cash/ETF/stock, core/growth, sector under growth).
-- [ ] Seed/manual-manage ticker metadata for `asset_type`, `sector`, and `etf_subtype`.
+- [x] Add taxonomy breakdown cards (cash/ETF/stock, core/growth, core ETF broad/tech split, growth themes).
+- [x] Seed/manual-manage ticker metadata for `asset_type`, `strategy_bucket`, and `theme` with theme CRUD support.
 
 ### Milestones
 
-- [ ] Finalize frontend domain model for owners, accounts, holdings, sectors, ETF subtype.
+- [ ] Finalize frontend domain model for owners, accounts, holdings, and taxonomy dimensions.
 - [x] Integrate Finnhub adapter for quotes and percent-change windows.
-- [ ] Add manual ticker metadata flow (`stock` vs `etf`, sector, ETF subtype tags).
+- [x] Add manual ticker metadata flow (`stock` vs `etf`, strategy bucket, theme tags).
 - [ ] Build holdings table with sorting, column toggles, owner multi-select, and account multi-select filter.
 - [x] Select and implement a single Phase-0 visual baseline layout for the holdings workspace.
 
