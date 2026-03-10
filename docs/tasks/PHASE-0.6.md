@@ -15,6 +15,9 @@ Turn holdings + target context into a first practical DCA recommendation workflo
 - [x] Done: Initialize Phase 0.6 board and roadmap handoff from 0.5.
 - [x] Done: Add target-aware taxonomy sidebar percentages as `(current% / target%)` using selected-total denominator with zero-target fallback.
 - [x] Done: Add signed `$ delta` lines under taxonomy sidebar percentage pairs for rows and Core/Growth headers.
+- [x] Done: Add saved holdings-side watchlist with submit-time ticker validation.
+- [x] Done: Simplify the watchlist to ticker-only entry on holdings and move category assignment to a dedicated Tagging watchlist theme table.
+- [x] Done: Add `Save All` to the Tagging watchlist theme table, matching ticker taxonomy batch-save semantics for changed rows.
 - [ ] Planned: Define v1 recommendation scoring inputs/weights using current holdings, target deltas, and existing filter context.
 - [ ] Planned: Implement pure ranking helpers with focused tests for deterministic candidate ordering.
 - [ ] Planned: Add a portfolio recommendation surface for "what to buy today" with clear explainability fields.

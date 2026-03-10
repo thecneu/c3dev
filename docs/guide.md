@@ -19,6 +19,53 @@ This file is a running tutorial log that explains implementation decisions, not 
 
 ---
 
+### 2026-03-10 - Ticker-only watchlist with theme tagging
+- Phase: 0.6
+- Summary: Reworked the holdings watchlist into a ticker-only capture form with a compact `Ticker / Category / %` table, removed the separate watchlist-category CRUD system, and added a dedicated `Watchlist` theme table on the Tagging page. Watchlist rows now persist only normalized ticker plus optional shared theme assignment, and holdings renders a blank category until that theme is set.
+- Why this approach: It keeps the holdings sidebar fast for capture and removes a second category taxonomy that drifted from the existing theme model. Reusing shared themes makes the category label consistent with the rest of the app while keeping watchlist categorization intentionally lighter than full ticker taxonomy.
+- Alternatives considered:
+- 1) Keep the dedicated watchlist-category manager and only hide it from holdings.
+- 2) Reuse the full ticker taxonomy table for watchlist rows.
+- 3) Infer category automatically from ticker taxonomy instead of storing watchlist-specific theme assignment.
+- Tradeoffs:
+- 1) Watchlist tagging now depends on shared theme names, so users cannot maintain a private watchlist-only category vocabulary.
+- 2) Holdings no longer shows freeform names or type badges, which keeps the rail tighter but makes the watchlist more symbol-centric.
+- 3) Watchlist theme editing is a second step on the Tagging page by design, so new rows can remain blank until reviewed.
+- Follow-ups:
+- 1) If watchlist ranking expands in Phase 0.6, use the shared theme assignment as one explainability input rather than adding a second label system.
+- 2) If users need richer discovery later, add symbol search/autocomplete without reintroducing separate watchlist categories.
+
+### 2026-03-10 - Watchlist theme table Save All behavior
+- Phase: 0.6
+- Summary: Added a `Save All` action to the Tagging `Watchlist` theme table. The table now tracks per-row drafts at table scope, computes changed rows, and batch-saves only changed rows in ticker-sorted order. The button label mirrors ticker taxonomy semantics (`Save All`, `Save All (n)`, `Saving all...`), and row controls are disabled while batch save is active.
+- Why this approach: Matching the existing ticker taxonomy workflow reduces cognitive overhead and gives users one predictable bulk-edit pattern across both tagging tables. Keeping the same single-row update endpoint avoids backend/API changes.
+- Alternatives considered:
+- 1) Trigger one API call per row immediately on select change.
+- 2) Add a new backend batch-update endpoint for watchlist themes.
+- 3) Keep row-only `Save` actions and skip bulk save.
+- Tradeoffs:
+- 1) Batch save still issues sequential per-row requests, so large edit sets are slower than a dedicated batch endpoint.
+- 2) Table-level draft reconciliation adds local state complexity to preserve unsaved edits while syncing server changes.
+- Follow-ups:
+- 1) If watchlist rows grow materially, evaluate a backend batch update contract and optimistic client reconciliation.
+- 2) Consider extracting shared `Save All` table-state helpers between taxonomy and watchlist tables.
+
+### 2026-03-10 - Saved watchlist with tagging-managed categories
+- Phase: 0.6
+- Summary: Added a saved watchlist to the holdings right rail below Growth, plus a `Watchlist Categories` manager on the tagging route. Watchlist rows now persist `name`, normalized `ticker`, optional `type`, and an assigned managed category, and they show current price plus `% 1D`.
+- Why this approach: It keeps the watchlist useful immediately without pulling in a market-wide symbol search feature yet. Category management lives on the tagging route so the holdings form stays small and consistent, while submit-time ticker validation reuses the existing quote service instead of inventing a second lookup path.
+- Alternatives considered:
+- 1) Browser-only watchlist state.
+- 2) Freeform inline categories with no managed list.
+- 3) Full ticker/name autocomplete and search in the same phase.
+- Tradeoffs:
+- 1) Watchlist create now depends on the quote provider being able to validate an exact symbol.
+- 2) Without autocomplete, entry is manual and typo recovery happens at submit time through a validation error.
+- 3) Category management adds a second UI surface, but it avoids duplicating category strings across watchlist rows.
+- Follow-ups:
+- 1) Phase 0.7 can add a dedicated symbol-search/autocomplete endpoint for arbitrary market-wide discovery.
+- 2) If watchlist editing becomes necessary, add item rename/type/category edits on top of the current saved row model instead of changing the schema again.
+
 ## Initial Architecture Notes
 ### 2026-02-20 - Frontend-first strategy
 - Phase: 0
