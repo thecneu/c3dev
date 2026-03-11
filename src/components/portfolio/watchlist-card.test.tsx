@@ -12,18 +12,24 @@ const ITEMS: WatchlistItem[] = [
     ticker: 'RKLB',
     themeId: 1,
     themeName: 'space',
+    groupId: 10,
+    groupName: 'launch',
   },
   {
     id: 11,
     ticker: 'NVDA',
     themeId: 2,
-    themeName: 'ai',
+    themeName: 'hardware',
+    groupId: 11,
+    groupName: 'networking',
   },
   {
     id: 12,
     ticker: 'AAPL',
-    themeId: 3,
-    themeName: 'broad',
+    themeId: 2,
+    themeName: 'hardware',
+    groupId: null,
+    groupName: null,
   },
 ]
 
@@ -87,6 +93,7 @@ describe('WatchlistCard', () => {
     const row = screen.getByText('RKLB').closest('tr')
     expect(row).not.toBeNull()
     expect(within(row as HTMLElement).getByText('Space')).toBeInTheDocument()
+    expect(within(row as HTMLElement).getByText('Launch')).toBeInTheDocument()
     expect(within(row as HTMLElement).getByText('+3.50%')).toBeInTheDocument()
     expect(within(row as HTMLElement).getByText('$19.42')).toBeInTheDocument()
   })
@@ -121,7 +128,7 @@ describe('WatchlistCard', () => {
     expect(screen.getByRole('columnheader', { name: 'Ticker' })).toHaveAttribute('aria-sort', 'none')
 
     await user.click(screen.getByRole('button', { name: 'Category' }))
-    expect(readTickers()).toEqual(['RKLB', 'AAPL', 'NVDA'])
+    expect(readTickers()).toEqual(['RKLB', 'NVDA', 'AAPL'])
     expect(screen.getByRole('columnheader', { name: 'Category' })).toHaveAttribute('aria-sort', 'descending')
 
     await user.click(screen.getByRole('button', { name: '%' }))
@@ -274,7 +281,7 @@ describe('WatchlistCard', () => {
       />,
     )
 
-    const pendingRow = screen.getByRole('row', { name: /AAPL Broad -1\.25% \$201\.12/ })
+    const pendingRow = screen.getByRole('row', { name: /AAPL Hardware -1\.25% \$201\.12/ })
     const pendingDeleteButton = screen.getByRole('button', { name: 'Delete watchlist item AAPL' })
     expect(pendingRow).toHaveAttribute('aria-disabled', 'true')
     expect(pendingDeleteButton).toBeDisabled()

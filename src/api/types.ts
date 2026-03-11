@@ -3,6 +3,7 @@ import { type PortfolioPosition } from '@/lib/portfolio-view'
 import {
   type StrategyBucket,
   type TaxonomyAssetType,
+  type ThemeGroupOption,
   type ThemeOption,
   type TickerTaxonomyItem,
 } from '@/lib/taxonomy'
@@ -63,6 +64,7 @@ export type TickerTaxonomyData = {
   tickers: TickerTaxonomyItem[]
   buckets: StrategyBucket[]
   themes: ThemeOption[]
+  groups: ThemeGroupOption[]
 }
 
 export type WatchlistItem = {
@@ -70,6 +72,8 @@ export type WatchlistItem = {
   ticker: string
   themeId: number | null
   themeName: string | null
+  groupId?: number | null
+  groupName?: string | null
 }
 
 export type WatchlistItemsData = {
@@ -80,6 +84,7 @@ export type UpdateTickerTaxonomyPayload = {
   assetType: TaxonomyAssetType | null
   strategyBucket: StrategyBucket | null
   themeId: number | null
+  groupId?: number | null
 }
 
 export type PortfolioSliceTarget = {
@@ -128,4 +133,5 @@ export type CreateWatchlistItemPayload = {
 
 export type UpdateWatchlistItemPayload = {
   themeId: number | null
+  groupId?: number | null
 }

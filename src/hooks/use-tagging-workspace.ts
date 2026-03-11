@@ -8,6 +8,7 @@ import {
   type UpdateWatchlistItemPayload,
 } from '@/api/types'
 import {
+  useCreateThemeGroupMutation,
   useCreateThemeMutation,
   useDeleteThemeMutation,
   useImportOwnerRowsMutation,
@@ -37,6 +38,7 @@ export function useTaggingWorkspace() {
   const [pendingTicker, setPendingTicker] = useState<string | null>(null)
   const [pendingThemeId, setPendingThemeId] = useState<number | null>(null)
   const [pendingThemeAction, setPendingThemeAction] = useState<ThemeAction | null>(null)
+  const [pendingGroupThemeId, setPendingGroupThemeId] = useState<number | null>(null)
   const [pendingWatchlistItemId, setPendingWatchlistItemId] = useState<number | null>(null)
 
   const previewMutation = usePreviewOwnerImportMutation()
@@ -45,6 +47,7 @@ export function useTaggingWorkspace() {
   const watchlistQuery = useWatchlistItemsQuery()
   const updateTickerTaxonomyMutation = useUpdateTickerTaxonomyMutation()
   const updateWatchlistItemMutation = useUpdateWatchlistItemMutation()
+  const createThemeGroupMutation = useCreateThemeGroupMutation()
   const createThemeMutation = useCreateThemeMutation()
   const renameThemeMutation = useRenameThemeMutation()
   const deleteThemeMutation = useDeleteThemeMutation()
@@ -124,6 +127,15 @@ export function useTaggingWorkspace() {
     }
   }
 
+  async function handleCreateThemeGroup(themeId: number, name: string): Promise<void> {
+    setPendingGroupThemeId(themeId)
+    try {
+      await createThemeGroupMutation.mutateAsync({ themeId, name })
+    } finally {
+      setPendingGroupThemeId(null)
+    }
+  }
+
   async function handleRenameTheme(themeId: number, name: string): Promise<void> {
     setPendingThemeAction('rename')
     setPendingThemeId(themeId)
@@ -147,6 +159,7 @@ export function useTaggingWorkspace() {
   }
 
   function resetThemeMutations(): void {
+    createThemeGroupMutation.reset()
     createThemeMutation.reset()
     renameThemeMutation.reset()
     deleteThemeMutation.reset()
@@ -157,10 +170,12 @@ export function useTaggingWorkspace() {
   }
 
   return {
+    createThemeGroupMutation,
     createThemeMutation,
     deleteThemeMutation,
     handleCancelPreview,
     handleConfirmImport,
+    handleCreateThemeGroup,
     handleCreateTheme,
     handleDeleteTheme,
     handlePreview,
@@ -170,6 +185,7 @@ export function useTaggingWorkspace() {
     importMutation,
     lastWarnings,
     pendingPreview,
+    pendingGroupThemeId,
     pendingThemeAction,
     pendingThemeId,
     pendingTicker,

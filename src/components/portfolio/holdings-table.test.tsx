@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
 import { type AggregatedTableRow, type AggregatedTableSort } from '@/lib/portfolio-view'
+import { type TickerTaxonomyItem } from '@/lib/taxonomy'
 
 import { HoldingsTable } from './holdings-table'
 
@@ -66,6 +67,39 @@ const TARGET_PERCENT_OF_SELECTED_BY_TICKER: Record<string, number> = {
   AAPL: 0.75,
   MSFT: 0,
   CASH: 0,
+}
+
+const TAXONOMY_BY_TICKER: Record<string, TickerTaxonomyItem> = {
+  AAPL: {
+    ticker: 'AAPL',
+    isCash: false,
+    assetType: 'stock',
+    strategyBucket: 'growth',
+    themeId: 10,
+    themeName: 'hardware',
+    groupId: 101,
+    groupName: 'networking',
+  },
+  MSFT: {
+    ticker: 'MSFT',
+    isCash: false,
+    assetType: 'stock',
+    strategyBucket: 'growth',
+    themeId: 10,
+    themeName: 'hardware',
+    groupId: null,
+    groupName: null,
+  },
+  CASH: {
+    ticker: 'CASH',
+    isCash: true,
+    assetType: null,
+    strategyBucket: null,
+    themeId: null,
+    themeName: null,
+    groupId: null,
+    groupName: null,
+  },
 }
 
 describe('HoldingsTable', () => {
@@ -136,8 +170,8 @@ describe('HoldingsTable', () => {
 
     const aaplRow = screen.getByRole('row', { name: /AAPL/ })
     const cells = within(aaplRow).getAllByRole('cell')
-    expect(cells[4]?.textContent).toBe('$200.00')
-    expect(cells[6]?.textContent).toContain('(75.00%) -$10.00')
+    expect(cells[5]?.textContent).toBe('$200.00')
+    expect(cells[7]?.textContent).toContain('(75.00%) -$10.00')
   })
 
   it('places % Theme/ETF as the second-to-last column header', () => {
@@ -194,6 +228,48 @@ describe('HoldingsTable', () => {
     expect(total).toBeInTheDocument()
     expect(total).toHaveClass('text-right')
   })
+
+  it('renders category text with group on a muted second line', () => {
+    renderHoldingsTable()
+
+    const aaplRow = screen.getByRole('row', { name: /AAPL/ })
+    expect(within(aaplRow).getByText('Hardware')).toBeInTheDocument()
+    const groupText = within(aaplRow).getByText('Networking')
+    expect(groupText).toHaveClass('text-xs')
+    expect(groupText).toHaveClass('text-muted-foreground')
+  })
+
+  it('requests category sort when the category header is clicked', async () => {
+    const user = userEvent.setup()
+    const onSortChange = vi.fn()
+
+    renderHoldingsTable({
+      onSortChange,
+      sort: {
+        key: 'totalDollar',
+        direction: 'desc',
+      },
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Sort by Category' }))
+
+    expect(onSortChange).toHaveBeenCalledWith({
+      key: 'category',
+      direction: 'asc',
+    })
+  })
+
+  it('keeps blank groups last when category sorting is descending', () => {
+    renderHoldingsTable({
+      sort: {
+        key: 'category',
+        direction: 'desc',
+      },
+    })
+
+    const tickerCells = screen.getAllByRole('cell', { name: /AAPL|MSFT|CASH/ })
+    expect(tickerCells.map((cell) => cell.textContent)).toEqual(['CASH', 'AAPL', 'MSFT'])
+  })
 })
 
 function renderHoldingsTable({
@@ -216,6 +292,7 @@ function renderHoldingsTable({
       rows={ROWS}
       selectedTotalDollar={260}
       sort={sort}
+      taxonomyByTicker={TAXONOMY_BY_TICKER}
       targetDollarByTicker={TARGET_DOLLAR_BY_TICKER}
       targetPercentOfContextByTicker={TARGET_PERCENT_OF_CONTEXT_BY_TICKER}
       targetPercentOfSelectedByTicker={TARGET_PERCENT_OF_SELECTED_BY_TICKER}

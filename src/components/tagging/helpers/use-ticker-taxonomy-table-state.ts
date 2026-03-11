@@ -1,14 +1,15 @@
 import { useCallback, useMemo, useState } from 'react'
 
 import { type UpdateTickerTaxonomyPayload } from '@/api/types'
-import { compareTickerRowsByStrategyThemeTicker } from '@/lib/ticker-taxonomy-sort'
-import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
 import {
+  getAllowedGroups,
   getAllowedThemes,
   isPayloadChanged,
   toPayload,
   validatePayload,
 } from '@/components/tagging/helpers/ticker-taxonomy-table-state-logic'
+import { compareTickerRowsByStrategyThemeTicker } from '@/lib/ticker-taxonomy-sort'
+import { type ThemeGroupOption, type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
 
 type ChangedTickerTaxonomyRow = {
   row: TickerTaxonomyItem
@@ -19,6 +20,7 @@ type TickerTaxonomyDisplayRow = {
   row: TickerTaxonomyItem
   draft: UpdateTickerTaxonomyPayload
   allowedThemes: ThemeOption[]
+  allowedGroups: ThemeGroupOption[]
   errorText: string
   hasChanged: boolean
   isSavingRow: boolean
@@ -26,6 +28,7 @@ type TickerTaxonomyDisplayRow = {
 
 type UseTickerTaxonomyTableStateParams = {
   rows: TickerTaxonomyItem[]
+  groups: ThemeGroupOption[]
   themes: ThemeOption[]
   pendingTicker: string | null
   onSave: (ticker: string, payload: UpdateTickerTaxonomyPayload) => Promise<void>
@@ -39,12 +42,14 @@ type UseTickerTaxonomyTableStateResult = {
   onAssetTypeChange: (row: TickerTaxonomyItem, value: string) => void
   onStrategyBucketChange: (row: TickerTaxonomyItem, value: string) => void
   onThemeChange: (row: TickerTaxonomyItem, value: string) => void
+  onGroupChange: (row: TickerTaxonomyItem, value: string) => void
   onSaveRow: (row: TickerTaxonomyItem) => Promise<void>
   onSaveAll: () => Promise<void>
 }
 
 export function useTickerTaxonomyTableState({
   rows,
+  groups,
   themes,
   pendingTicker,
   onSave,
@@ -61,15 +66,29 @@ export function useTickerTaxonomyTableState({
     }
     return map
   }, [themes])
+  const groupById = useMemo(() => {
+    const map: Record<number, ThemeGroupOption> = {}
+    for (const group of groups) {
+      map[group.id] = group
+    }
+    return map
+  }, [groups])
 
   const sortedRows = useMemo(
     () =>
       [...visibleRows].sort((left, right) => {
         const leftPayload = toPayload(left)
         const rightPayload = toPayload(right)
-        return compareTickerRowsByStrategyThemeTicker(left, leftPayload, right, rightPayload, themeById)
+        return compareTickerRowsByStrategyThemeTicker(
+          left,
+          leftPayload,
+          right,
+          rightPayload,
+          themeById,
+          groupById,
+        )
       }),
-    [themeById, visibleRows],
+    [groupById, themeById, visibleRows],
   )
 
   const displayRows = useMemo(
@@ -80,12 +99,13 @@ export function useTickerTaxonomyTableState({
           row,
           draft,
           allowedThemes: getAllowedThemes(draft, themes),
+          allowedGroups: getAllowedGroups(draft, groups),
           errorText: errorByTicker[row.ticker] ?? '',
           hasChanged: isPayloadChanged(draft, row),
           isSavingRow: pendingTicker === row.ticker,
         }
       }),
-    [draftsByTicker, errorByTicker, pendingTicker, sortedRows, themes],
+    [draftsByTicker, errorByTicker, groups, pendingTicker, sortedRows, themes],
   )
 
   const changedRows = useMemo(
@@ -99,19 +119,22 @@ export function useTickerTaxonomyTableState({
     [displayRows],
   )
 
-  const applyDraft = useCallback((
-    row: TickerTaxonomyItem,
-    buildNext: (currentDraft: UpdateTickerTaxonomyPayload) => UpdateTickerTaxonomyPayload,
-  ) => {
-    setDraftsByTicker((current) => {
-      const currentDraft = current[row.ticker] ?? toPayload(row)
-      return {
-        ...current,
-        [row.ticker]: buildNext(currentDraft),
-      }
-    })
-    setErrorByTicker((current) => ({ ...current, [row.ticker]: '' }))
-  }, [])
+  const applyDraft = useCallback(
+    (
+      row: TickerTaxonomyItem,
+      buildNext: (currentDraft: UpdateTickerTaxonomyPayload) => UpdateTickerTaxonomyPayload,
+    ) => {
+      setDraftsByTicker((current) => {
+        const currentDraft = current[row.ticker] ?? toPayload(row)
+        return {
+          ...current,
+          [row.ticker]: buildNext(currentDraft),
+        }
+      })
+      setErrorByTicker((current) => ({ ...current, [row.ticker]: '' }))
+    },
+    [],
+  )
 
   const onAssetTypeChange = useCallback(
     (row: TickerTaxonomyItem, value: string) => {
@@ -119,6 +142,7 @@ export function useTickerTaxonomyTableState({
         assetType: value === '' ? null : (value as 'stock' | 'etf'),
         strategyBucket: value === '' ? null : currentDraft.strategyBucket ?? 'growth',
         themeId: value === '' ? null : currentDraft.themeId,
+        groupId: value === '' ? null : currentDraft.groupId,
       }))
     },
     [applyDraft],
@@ -130,6 +154,7 @@ export function useTickerTaxonomyTableState({
         assetType: currentDraft.assetType,
         strategyBucket: value === '' ? null : (value as 'core' | 'growth'),
         themeId: value === '' ? null : currentDraft.themeId,
+        groupId: value === '' ? null : currentDraft.groupId,
       }))
     },
     [applyDraft],
@@ -137,25 +162,47 @@ export function useTickerTaxonomyTableState({
 
   const onThemeChange = useCallback(
     (row: TickerTaxonomyItem, value: string) => {
+      const nextThemeId = value === '' ? null : Number(value)
       applyDraft(row, (currentDraft) => ({
         assetType: currentDraft.assetType,
         strategyBucket: currentDraft.strategyBucket,
-        themeId: value === '' ? null : Number(value),
+        themeId: nextThemeId,
+        groupId:
+          nextThemeId !== null &&
+          currentDraft.groupId !== null &&
+          groupById[currentDraft.groupId]?.themeId === nextThemeId
+            ? currentDraft.groupId
+            : null,
+      }))
+    },
+    [applyDraft, groupById],
+  )
+
+  const onGroupChange = useCallback(
+    (row: TickerTaxonomyItem, value: string) => {
+      applyDraft(row, (currentDraft) => ({
+        assetType: currentDraft.assetType,
+        strategyBucket: currentDraft.strategyBucket,
+        themeId: currentDraft.themeId,
+        groupId: value === '' ? null : Number(value),
       }))
     },
     [applyDraft],
   )
 
-  const onSaveRow = useCallback(async (row: TickerTaxonomyItem): Promise<void> => {
-    const payload = draftsByTicker[row.ticker] ?? toPayload(row)
-    const validationError = validatePayload(row, payload, themeById)
-    if (validationError) {
-      setErrorByTicker((current) => ({ ...current, [row.ticker]: validationError }))
-      return
-    }
+  const onSaveRow = useCallback(
+    async (row: TickerTaxonomyItem): Promise<void> => {
+      const payload = draftsByTicker[row.ticker] ?? toPayload(row)
+      const validationError = validatePayload(row, payload, themeById, groupById)
+      if (validationError) {
+        setErrorByTicker((current) => ({ ...current, [row.ticker]: validationError }))
+        return
+      }
 
-    await onSave(row.ticker, payload)
-  }, [draftsByTicker, onSave, themeById])
+      await onSave(row.ticker, payload)
+    },
+    [draftsByTicker, groupById, onSave, themeById],
+  )
 
   const onSaveAll = useCallback(async (): Promise<void> => {
     if (isSavingAll || pendingTicker !== null || changedRows.length === 0) {
@@ -164,7 +211,7 @@ export function useTickerTaxonomyTableState({
 
     const nextErrors: Record<string, string> = {}
     for (const changed of changedRows) {
-      const validationError = validatePayload(changed.row, changed.payload, themeById)
+      const validationError = validatePayload(changed.row, changed.payload, themeById, groupById)
       if (validationError) {
         nextErrors[changed.row.ticker] = validationError
       }
@@ -190,7 +237,7 @@ export function useTickerTaxonomyTableState({
     } finally {
       setIsSavingAll(false)
     }
-  }, [changedRows, isSavingAll, onSave, pendingTicker, themeById])
+  }, [changedRows, groupById, isSavingAll, onSave, pendingTicker, themeById])
 
   return {
     displayRows,
@@ -200,6 +247,7 @@ export function useTickerTaxonomyTableState({
     onAssetTypeChange,
     onStrategyBucketChange,
     onThemeChange,
+    onGroupChange,
     onSaveRow,
     onSaveAll,
   }

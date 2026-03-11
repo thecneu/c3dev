@@ -19,6 +19,23 @@ This file is a running tutorial log that explains implementation decisions, not 
 
 ---
 
+### 2026-03-11 - Theme-owned group annotations for holdings and watchlist
+- Phase: 0.6
+- Summary: Added optional managed `group` metadata under existing themes, with backend persistence for ticker taxonomy and watchlist rows. The Tagging workspace now lets users add groups inline beneath themes, assign them to tickers/watchlist entries, and holdings/watchlist category cells render `Theme` with an optional muted second-line `Group`. Sorting by category now uses `theme -> group -> ticker`, with blank groups last.
+- Why this approach: It treats hardware-style labels as lightweight taxonomy annotations instead of targets or a parallel tagging system. Using theme-owned groups keeps the second-level vocabulary controlled per theme, prevents freeform drift, and lets categories that never use groups remain visually unchanged.
+- Alternatives considered:
+- 1) Reuse the existing theme field directly for hardware subtypes.
+- 2) Add a hardware-only subtype field.
+- 3) Use free-text group entry per ticker.
+- Tradeoffs:
+- 1) The new taxonomy layer adds backend/API shape and local table-state complexity in both ticker and watchlist tagging flows.
+- 2) Group names are managed, but v1 only supports creation from the theme manager, not rename/delete.
+- 3) Watchlist now stores both theme and group explicitly, which is more state than the prior theme-only model but keeps watchlist categorization independent from held-ticker taxonomy.
+- Follow-ups:
+- 1) Add group rename/delete once real editing pressure appears.
+- 2) Consider exposing category labels in more recommendation/explainability surfaces once Phase 0.6 ranking work lands.
+- 3) If groups become common outside growth themes, evaluate whether the Theme manager copy should be renamed to reflect broader taxonomy use.
+
 ### 2026-03-10 - Ticker-only watchlist with theme tagging
 - Phase: 0.6
 - Summary: Reworked the holdings watchlist into a ticker-only capture form with a compact `Ticker / Category / %` table, removed the separate watchlist-category CRUD system, and added a dedicated `Watchlist` theme table on the Tagging page. Watchlist rows now persist only normalized ticker plus optional shared theme assignment, and holdings renders a blank category until that theme is set.

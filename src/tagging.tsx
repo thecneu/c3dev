@@ -18,10 +18,12 @@ export function TaggingPage() {
   const [activeTab, setActiveTab] = useState<TaggingTabId>('targets')
 
   const {
+    createThemeGroupMutation,
     createThemeMutation,
     deleteThemeMutation,
     handleCancelPreview,
     handleConfirmImport,
+    handleCreateThemeGroup,
     handleCreateTheme,
     handleDeleteTheme,
     handlePreview,
@@ -31,6 +33,7 @@ export function TaggingPage() {
     importMutation,
     lastWarnings,
     pendingPreview,
+    pendingGroupThemeId,
     pendingThemeAction,
     pendingThemeId,
     pendingTicker,
@@ -65,7 +68,11 @@ export function TaggingPage() {
   } = usePortfolioTargetsWorkspace()
 
   const themeMutationError =
-    createThemeMutation.error ?? renameThemeMutation.error ?? deleteThemeMutation.error ?? null
+    createThemeMutation.error ??
+    createThemeGroupMutation.error ??
+    renameThemeMutation.error ??
+    deleteThemeMutation.error ??
+    null
   const watchlistMutationError = updateWatchlistItemMutation.error ?? null
 
   const handleShowTargetsTab = useCallback(() => {
@@ -287,11 +294,14 @@ export function TaggingPage() {
 
           {tickerTaxonomyQuery.data && watchlistQuery.data ? (
             <TaggingWorkspacePanels
+              groups={tickerTaxonomyQuery.data.groups}
+              onCreateGroup={handleCreateThemeGroup}
               onCreateTheme={handleCreateTheme}
               onDeleteTheme={handleDeleteTheme}
               onRenameTheme={handleRenameTheme}
               onSaveTickerTaxonomy={handleSaveTickerTaxonomy}
               onSaveWatchlistItem={handleSaveWatchlistItem}
+              pendingGroupThemeId={pendingGroupThemeId}
               pendingThemeAction={pendingThemeAction}
               pendingThemeId={pendingThemeId}
               pendingTicker={pendingTicker}

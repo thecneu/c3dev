@@ -73,11 +73,19 @@ class ThemeOptionResponse(BaseModel):
     isSystem: bool
 
 
+class ThemeGroupOptionResponse(BaseModel):
+    id: int
+    themeId: int
+    name: str
+
+
 class WatchlistItemResponse(BaseModel):
     id: int
     ticker: str
     themeId: int | None
     themeName: str | None
+    groupId: int | None
+    groupName: str | None
 
 
 class WatchlistItemsResponse(BaseModel):
@@ -91,12 +99,15 @@ class TickerTaxonomyItemResponse(BaseModel):
     strategyBucket: StrategyBucket | None
     themeId: int | None
     themeName: str | None
+    groupId: int | None
+    groupName: str | None
 
 
 class TickerTaxonomyResponse(BaseModel):
     tickers: list[TickerTaxonomyItemResponse]
     buckets: list[StrategyBucket]
     themes: list[ThemeOptionResponse]
+    groups: list[ThemeGroupOptionResponse]
 
 
 class PortfolioTargetItemResponse(BaseModel):
@@ -128,6 +139,7 @@ class UpdateTickerTaxonomyRequest(BaseModel):
     assetType: AssetType | None = None
     strategyBucket: StrategyBucket | None = None
     themeId: int | None = Field(default=None, ge=1)
+    groupId: int | None = Field(default=None, ge=1)
 
 
 class UpsertPortfolioTargetRequest(BaseModel):
@@ -165,6 +177,7 @@ class CreateWatchlistItemRequest(BaseModel):
 
 class UpdateWatchlistItemRequest(BaseModel):
     themeId: int | None = Field(default=None, ge=1)
+    groupId: int | None = Field(default=None, ge=1)
 
 
 class PriceItemResponse(BaseModel):

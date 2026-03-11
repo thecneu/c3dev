@@ -5,11 +5,14 @@ import {
   type AggregatedTableSort,
   type AggregatedTableSortKey,
 } from '@/lib/portfolio-view'
+import { formatThemeDisplayName } from '@/lib/theme-label'
+import { type TickerTaxonomyItem } from '@/lib/taxonomy'
 
 import { Button } from '@/components/ui/button'
 
 type HoldingsTableProps = {
   rows: AggregatedTableRow[]
+  taxonomyByTicker: Record<string, TickerTaxonomyItem>
   leadingPercentByTicker: Record<string, number | null>
   targetDollarByTicker: Record<string, number>
   targetPercentOfContextByTicker: Record<string, number>
@@ -38,6 +41,7 @@ const CONTEXT_PERCENT_FORMATTER = new Intl.NumberFormat('en-US', {
 
 export function HoldingsTable({
   rows,
+  taxonomyByTicker,
   leadingPercentByTicker,
   targetDollarByTicker,
   targetPercentOfContextByTicker,
@@ -48,12 +52,16 @@ export function HoldingsTable({
   sort,
   onSortChange,
 }: HoldingsTableProps) {
-  const displayedRows =
-    sort.key === 'themeEtfPercent'
-      ? [...rows].sort((left, right) =>
-          compareThemeEtfRows(left, right, sort.direction, leadingPercentByTicker),
-        )
-      : rows
+  let displayedRows = rows
+  if (sort.key === 'themeEtfPercent') {
+    displayedRows = [...rows].sort((left, right) =>
+      compareThemeEtfRows(left, right, sort.direction, leadingPercentByTicker),
+    )
+  } else if (sort.key === 'category') {
+    displayedRows = [...rows].sort((left, right) =>
+      compareCategoryRows(left, right, sort.direction, taxonomyByTicker),
+    )
+  }
 
   return (
     <section className='space-y-2 rounded-md border border-border p-3'>
@@ -83,6 +91,13 @@ export function HoldingsTable({
           <table className='w-full border-collapse text-sm'>
             <thead>
               <tr className='bg-muted/40'>
+                <SortHeader
+                  align='left'
+                  currentSort={sort}
+                  label='Category'
+                  onSortChange={onSortChange}
+                  sortKey='category'
+                />
                 <SortHeader
                   align='left'
                   currentSort={sort}
@@ -125,6 +140,9 @@ export function HoldingsTable({
             <tbody>
               {displayedRows.map((row) => (
                 <tr key={row.ticker} className='border-t border-border'>
+                  <td className='px-2 py-1.5'>
+                    <CategoryCell taxonomy={taxonomyByTicker[row.ticker]} />
+                  </td>
                   <td className='px-2 py-1.5 font-medium'>{row.ticker}</td>
                   <td className='px-2 py-1.5 text-right'>{formatQuantity(row)}</td>
                   <td className='px-2 py-1.5 text-right'>{formatPrice(row)}</td>
@@ -196,8 +214,23 @@ function buildNextSort(currentSort: AggregatedTableSort, sortKey: AggregatedTabl
 
   return {
     key: sortKey,
-    direction: sortKey === 'ticker' ? 'asc' : 'desc',
+    direction: sortKey === 'ticker' || sortKey === 'category' ? 'asc' : 'desc',
   }
+}
+
+function CategoryCell({ taxonomy }: { taxonomy: TickerTaxonomyItem | undefined }) {
+  if (!taxonomy?.themeName) {
+    return null
+  }
+
+  return (
+    <>
+      <p>{formatThemeDisplayName(taxonomy.themeName)}</p>
+      {taxonomy.groupName ? (
+        <p className='text-xs text-muted-foreground'>{formatThemeDisplayName(taxonomy.groupName)}</p>
+      ) : null}
+    </>
+  )
 }
 
 function formatQuantity(row: AggregatedTableRow): string {
@@ -313,6 +346,77 @@ function compareThemeEtfRows(
   }
 
   return left.ticker.localeCompare(right.ticker)
+}
+
+function compareCategoryRows(
+  left: AggregatedTableRow,
+  right: AggregatedTableRow,
+  direction: 'asc' | 'desc',
+  taxonomyByTicker: Record<string, TickerTaxonomyItem>,
+): number {
+  const cashPriority = compareCashPinnedRows(left, right)
+  if (cashPriority !== 0) {
+    return cashPriority
+  }
+
+  const leftTaxonomy = taxonomyByTicker[left.ticker]
+  const rightTaxonomy = taxonomyByTicker[right.ticker]
+  const themeCompare = compareCategoryTheme(leftTaxonomy, rightTaxonomy, direction)
+  if (themeCompare !== 0) {
+    return themeCompare
+  }
+
+  const groupCompare = compareCategoryGroup(leftTaxonomy, rightTaxonomy, direction)
+  if (groupCompare !== 0) {
+    return groupCompare
+  }
+
+  const tickerCompare = left.ticker.localeCompare(right.ticker)
+  return direction === 'asc' ? tickerCompare : tickerCompare * -1
+}
+
+function compareCashPinnedRows(left: AggregatedTableRow, right: AggregatedTableRow): number {
+  if (left.isCash === right.isCash) {
+    return 0
+  }
+  return left.isCash ? -1 : 1
+}
+
+function compareCategoryTheme(
+  left: TickerTaxonomyItem | undefined,
+  right: TickerTaxonomyItem | undefined,
+  direction: 'asc' | 'desc',
+): number {
+  const leftTheme = left?.themeName ? formatThemeDisplayName(left.themeName) : ''
+  const rightTheme = right?.themeName ? formatThemeDisplayName(right.themeName) : ''
+  const themeCompare = leftTheme.localeCompare(rightTheme)
+  if (themeCompare === 0) {
+    return 0
+  }
+  return direction === 'asc' ? themeCompare : themeCompare * -1
+}
+
+function compareCategoryGroup(
+  left: TickerTaxonomyItem | undefined,
+  right: TickerTaxonomyItem | undefined,
+  direction: 'asc' | 'desc',
+): number {
+  const leftGroup = left?.groupName ? formatThemeDisplayName(left.groupName) : null
+  const rightGroup = right?.groupName ? formatThemeDisplayName(right.groupName) : null
+  if (leftGroup === null && rightGroup === null) {
+    return 0
+  }
+  if (leftGroup === null) {
+    return 1
+  }
+  if (rightGroup === null) {
+    return -1
+  }
+  const groupCompare = leftGroup.localeCompare(rightGroup)
+  if (groupCompare === 0) {
+    return 0
+  }
+  return direction === 'asc' ? groupCompare : groupCompare * -1
 }
 
 function compareNullableNumbers(

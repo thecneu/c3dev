@@ -2,66 +2,93 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { type ChangeEvent } from 'react'
 
 import { type UpdateWatchlistItemPayload, type WatchlistItem } from '@/api/types'
-import { formatThemeDisplayName } from '@/lib/theme-label'
-import { type ThemeOption } from '@/lib/taxonomy'
-
 import { Button } from '@/components/ui/button'
+import { formatThemeDisplayName } from '@/lib/theme-label'
+import { type ThemeGroupOption, type ThemeOption } from '@/lib/taxonomy'
+
+const EMPTY_GROUPS: ThemeGroupOption[] = []
 
 type WatchlistThemeTableProps = {
   items: WatchlistItem[]
+  groups?: ThemeGroupOption[]
   onSave: (itemId: number, payload: UpdateWatchlistItemPayload) => Promise<void>
   pendingItemId: number | null
   themes: ThemeOption[]
 }
 
+type DraftState = {
+  themeId: number | null
+  groupId: number | null
+}
+
 export function WatchlistThemeTable({
   items,
+  groups = [],
   onSave,
   pendingItemId,
   themes,
 }: WatchlistThemeTableProps) {
-  const [draftThemeByItemId, setDraftThemeByItemId] = useState<Record<number, number | null>>({})
+  const [draftByItemId, setDraftByItemId] = useState<Record<number, DraftState>>({})
   const [isSavingAll, setIsSavingAll] = useState(false)
-  const previousThemeByItemIdRef = useRef<Record<number, number | null>>({})
+  const previousItemStateRef = useRef<Record<number, DraftState>>({})
   const sortedItems = useMemo(() => [...items].sort((left, right) => left.ticker.localeCompare(right.ticker)), [items])
+  const groupsByThemeId = useMemo(() => {
+    const map: Record<number, ThemeGroupOption[]> = {}
+    for (const group of groups) {
+      if (!map[group.themeId]) {
+        map[group.themeId] = []
+      }
+      map[group.themeId]?.push(group)
+    }
+    for (const themeId of Object.keys(map)) {
+      map[Number(themeId)]?.sort((left, right) => left.name.localeCompare(right.name))
+    }
+    return map
+  }, [groups])
 
   useEffect(() => {
-    setDraftThemeByItemId((current) => {
-      const next: Record<number, number | null> = {}
+    setDraftByItemId((current) => {
+      const next: Record<number, DraftState> = {}
 
       for (const item of sortedItems) {
-        const currentDraftThemeId = current[item.id]
-        const previousThemeId = previousThemeByItemIdRef.current[item.id]
-        const hasServerThemeChanged = previousThemeId !== item.themeId
-        if (currentDraftThemeId === undefined || hasServerThemeChanged) {
-          next[item.id] = item.themeId
+        const currentDraft = current[item.id]
+        const previousServer = previousItemStateRef.current[item.id]
+        const nextServer = { themeId: item.themeId, groupId: item.groupId }
+        const hasServerChanged =
+          previousServer?.themeId !== nextServer.themeId || previousServer?.groupId !== nextServer.groupId
+
+        if (currentDraft === undefined || hasServerChanged) {
+          next[item.id] = nextServer
           continue
         }
-        next[item.id] = currentDraftThemeId
+        next[item.id] = currentDraft
       }
 
       return next
     })
 
-    const nextPreviousThemeByItemId: Record<number, number | null> = {}
+    const nextPreviousState: Record<number, DraftState> = {}
     for (const item of sortedItems) {
-      nextPreviousThemeByItemId[item.id] = item.themeId
+      nextPreviousState[item.id] = {
+        themeId: item.themeId,
+        groupId: item.groupId,
+      }
     }
-    previousThemeByItemIdRef.current = nextPreviousThemeByItemId
+    previousItemStateRef.current = nextPreviousState
   }, [sortedItems])
 
   const displayRows = useMemo(
     () =>
       sortedItems.map((item) => {
-        const draftThemeId = readDraftThemeId(draftThemeByItemId, item)
+        const draft = readDraft(draftByItemId, item)
         return {
-          draftThemeId,
-          hasChanged: draftThemeId !== item.themeId,
+          draft,
+          hasChanged: draft.themeId !== item.themeId || draft.groupId !== item.groupId,
           isSavingRow: pendingItemId === item.id,
           item,
         }
       }),
-    [draftThemeByItemId, pendingItemId, sortedItems],
+    [draftByItemId, pendingItemId, sortedItems],
   )
 
   const changedRows = useMemo(
@@ -70,23 +97,55 @@ export function WatchlistThemeTable({
         if (!entry.hasChanged) {
           return []
         }
-        return [{ item: entry.item, themeId: entry.draftThemeId }]
+        return [{ item: entry.item, payload: entry.draft }]
       }),
     [displayRows],
   )
   const canSaveAll = changedRows.length > 0 && !isSavingAll && pendingItemId === null
 
-  const handleThemeChange = useCallback((itemId: number, value: string) => {
-    setDraftThemeByItemId((current) => ({
-      ...current,
-      [itemId]: value === '' ? null : Number(value),
-    }))
+  const handleThemeChange = useCallback(
+    (itemId: number, value: string) => {
+      const nextThemeId = value === '' ? null : Number(value)
+      setDraftByItemId((current) => {
+        const currentDraft = current[itemId] ?? { themeId: null, groupId: null }
+        const currentGroupId = currentDraft.groupId
+        const nextGroupId =
+          nextThemeId !== null &&
+          currentGroupId !== null &&
+          groups.some((group) => group.id === currentGroupId && group.themeId === nextThemeId)
+            ? currentGroupId
+            : null
+        return {
+          ...current,
+          [itemId]: {
+            themeId: nextThemeId,
+            groupId: nextGroupId,
+          },
+        }
+      })
+    },
+    [groups],
+  )
+
+  const handleGroupChange = useCallback((itemId: number, value: string) => {
+    setDraftByItemId((current) => {
+      const currentDraft = current[itemId] ?? { themeId: null, groupId: null }
+      return {
+        ...current,
+        [itemId]: {
+          themeId: currentDraft.themeId,
+          groupId: value === '' ? null : Number(value),
+        },
+      }
+    })
   }, [])
 
-  const handleSaveRow = useCallback(async (item: WatchlistItem): Promise<void> => {
-    const nextThemeId = readDraftThemeId(draftThemeByItemId, item)
-    await onSave(item.id, { themeId: nextThemeId })
-  }, [draftThemeByItemId, onSave])
+  const handleSaveRow = useCallback(
+    async (item: WatchlistItem): Promise<void> => {
+      await onSave(item.id, readDraft(draftByItemId, item))
+    },
+    [draftByItemId, onSave],
+  )
 
   const handleSaveAll = useCallback(async (): Promise<void> => {
     if (!canSaveAll) {
@@ -96,7 +155,7 @@ export function WatchlistThemeTable({
     setIsSavingAll(true)
     try {
       await changedRows.reduce<Promise<void>>((chain, changed) => {
-        return chain.then(() => onSave(changed.item.id, { themeId: changed.themeId }))
+        return chain.then(() => onSave(changed.item.id, changed.payload))
       }, Promise.resolve())
     } finally {
       setIsSavingAll(false)
@@ -122,7 +181,7 @@ export function WatchlistThemeTable({
         <div>
           <h2 className="text-sm font-semibold">Watchlist</h2>
           <p className="text-sm text-muted-foreground">
-            Assign a theme for saved watchlist tickers. Holdings will show a blank category until one is set.
+            Assign a theme and optional group for saved watchlist tickers.
           </p>
         </div>
         <Button disabled={!canSaveAll} onClick={handleSaveAllClick} size="sm" type="button" variant="outline">
@@ -136,18 +195,21 @@ export function WatchlistThemeTable({
             <tr className="bg-muted/40">
               <th className="px-2 py-1.5 text-left">Ticker</th>
               <th className="px-2 py-1.5 text-left">Theme</th>
+              <th className="px-2 py-1.5 text-left">Group</th>
               <th className="px-2 py-1.5 text-right">Action</th>
             </tr>
           </thead>
           <tbody>
             {displayRows.map((entry) => (
               <WatchlistThemeRow
-                draftThemeId={entry.draftThemeId}
+                draft={entry.draft}
+                groups={groupsByThemeId[entry.draft.themeId ?? -1] ?? EMPTY_GROUPS}
                 hasChanged={entry.hasChanged}
                 isDisabled={isSavingAll || entry.isSavingRow}
                 isSavingRow={entry.isSavingRow}
                 item={entry.item}
                 key={entry.item.id}
+                onGroupChange={handleGroupChange}
                 onSaveRow={handleSaveRow}
                 onThemeChange={handleThemeChange}
                 themes={themes}
@@ -161,30 +223,42 @@ export function WatchlistThemeTable({
 }
 
 type WatchlistThemeRowProps = {
-  draftThemeId: number | null
+  draft: DraftState
+  groups: ThemeGroupOption[]
   hasChanged: boolean
   isDisabled: boolean
   isSavingRow: boolean
   item: WatchlistItem
+  onGroupChange: (itemId: number, value: string) => void
   onSaveRow: (item: WatchlistItem) => Promise<void>
   onThemeChange: (itemId: number, value: string) => void
   themes: ThemeOption[]
 }
 
 function WatchlistThemeRow({
-  draftThemeId,
+  draft,
+  groups,
   hasChanged,
   isDisabled,
   isSavingRow,
   item,
+  onGroupChange,
   onSaveRow,
   onThemeChange,
   themes,
 }: WatchlistThemeRowProps) {
-  const handleThemeChange = useCallback((event: ChangeEvent<HTMLSelectElement>) => {
-    onThemeChange(item.id, event.target.value)
-  }, [item.id, onThemeChange])
-
+  const handleThemeSelect = useCallback(
+    (event: ChangeEvent<HTMLSelectElement>) => {
+      onThemeChange(item.id, event.target.value)
+    },
+    [item.id, onThemeChange],
+  )
+  const handleGroupSelect = useCallback(
+    (event: ChangeEvent<HTMLSelectElement>) => {
+      onGroupChange(item.id, event.target.value)
+    },
+    [item.id, onGroupChange],
+  )
   const handleSaveClick = useCallback(() => {
     void onSaveRow(item)
   }, [item, onSaveRow])
@@ -197,8 +271,8 @@ function WatchlistThemeRow({
           aria-label={`Watchlist theme for ${item.ticker}`}
           className="w-full rounded border border-border bg-background px-2 py-1 text-sm"
           disabled={isDisabled}
-          onChange={handleThemeChange}
-          value={draftThemeId ?? ''}
+          onChange={handleThemeSelect}
+          value={draft.themeId ?? ''}
         >
           <option value="">Unclassified</option>
           {themes.map((theme) => (
@@ -207,6 +281,24 @@ function WatchlistThemeRow({
             </option>
           ))}
         </select>
+      </td>
+      <td className="px-2 py-1.5">
+        {groups.length > 0 ? (
+          <select
+            aria-label={`Watchlist group for ${item.ticker}`}
+            className="w-full rounded border border-border bg-background px-2 py-1 text-sm"
+            disabled={isDisabled}
+            onChange={handleGroupSelect}
+            value={draft.groupId ?? ''}
+          >
+            <option value="">Unclassified</option>
+            {groups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {formatThemeDisplayName(group.name)}
+              </option>
+            ))}
+          </select>
+        ) : null}
       </td>
       <td className="px-2 py-1.5 text-right">
         <Button disabled={isDisabled || !hasChanged} onClick={handleSaveClick} size="sm" type="button" variant="outline">
@@ -227,12 +319,15 @@ function getSaveAllLabel(isSavingAll: boolean, changedCount: number): string {
   return 'Save All'
 }
 
-function readDraftThemeId(
-  draftThemeByItemId: Record<number, number | null>,
+function readDraft(
+  draftByItemId: Record<number, DraftState>,
   item: WatchlistItem,
-): number | null {
-  if (Object.hasOwn(draftThemeByItemId, item.id)) {
-    return draftThemeByItemId[item.id] ?? null
+): DraftState {
+  if (Object.hasOwn(draftByItemId, item.id)) {
+    return draftByItemId[item.id] ?? { themeId: item.themeId, groupId: item.groupId }
   }
-  return item.themeId
+  return {
+    themeId: item.themeId,
+    groupId: item.groupId,
+  }
 }

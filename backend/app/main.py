@@ -18,6 +18,7 @@ from .models import (
     PortfolioTargetsResponse,
     PortfolioViewResponse,
     PricesResponse,
+    ThemeGroupOptionResponse,
     ThemeOptionResponse,
     ThemeUpsertRequest,
     TickerTargetItemResponse,
@@ -35,6 +36,7 @@ from .models import (
 from .prices import FinnhubPriceService
 from .repository import (
     create_theme,
+    create_theme_group,
     create_watchlist_item,
     delete_theme,
     delete_watchlist_item,
@@ -195,6 +197,14 @@ def put_ticker_taxonomy(
 def post_theme(payload: ThemeUpsertRequest) -> ThemeOptionResponse:
     try:
         return create_theme(payload.name)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/themes/{theme_id}/groups", response_model=ThemeGroupOptionResponse)
+def post_theme_group(theme_id: int, payload: ThemeUpsertRequest) -> ThemeGroupOptionResponse:
+    try:
+        return create_theme_group(theme_id, payload.name)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

@@ -1,5 +1,5 @@
 import { type PortfolioPosition } from '@/lib/portfolio-view'
-import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
+import { type ThemeGroupOption, type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
 
 import {
   type BackendImportedHoldingRow,
@@ -79,11 +79,13 @@ export function parseTickerTaxonomyData(raw: unknown): TickerTaxonomyData {
   const tickers = readArray(record.tickers, 'tickerTaxonomy.tickers').map(parseTickerTaxonomyItem)
   const buckets = readArray(record.buckets, 'tickerTaxonomy.buckets').map(readStrategyBucket)
   const themes = readArray(record.themes, 'tickerTaxonomy.themes').map(parseThemeOption)
+  const groups = readArray(record.groups, 'tickerTaxonomy.groups').map(parseThemeGroupOption)
 
   return {
     tickers,
     buckets,
     themes,
+    groups,
   }
 }
 
@@ -114,6 +116,8 @@ export function parseTickerTaxonomyItem(raw: unknown): TickerTaxonomyItem {
     strategyBucket: readStrategyBucketOrNull(record.strategyBucket),
     themeId: readPositiveNumberOrNull(record.themeId, 'tickerTaxonomyItem.themeId'),
     themeName: readStringOrNull(record.themeName, 'tickerTaxonomyItem.themeName'),
+    groupId: readPositiveNumberOrNull(record.groupId, 'tickerTaxonomyItem.groupId'),
+    groupName: readStringOrNull(record.groupName, 'tickerTaxonomyItem.groupName'),
   }
 }
 
@@ -126,6 +130,15 @@ export function parseThemeOption(raw: unknown): ThemeOption {
   }
 }
 
+export function parseThemeGroupOption(raw: unknown): ThemeGroupOption {
+  const record = readRecord(raw, 'theme group option')
+  return {
+    id: readPositiveNumber(record.id, 'themeGroup.id'),
+    themeId: readPositiveNumber(record.themeId, 'themeGroup.themeId'),
+    name: readString(record.name, 'themeGroup.name'),
+  }
+}
+
 export function parseWatchlistItem(raw: unknown): WatchlistItem {
   const record = readRecord(raw, 'watchlist item')
   return {
@@ -133,6 +146,8 @@ export function parseWatchlistItem(raw: unknown): WatchlistItem {
     ticker: readString(record.ticker, 'watchlistItem.ticker'),
     themeId: readPositiveNumberOrNull(record.themeId, 'watchlistItem.themeId'),
     themeName: readStringOrNull(record.themeName, 'watchlistItem.themeName'),
+    groupId: readPositiveNumberOrNull(record.groupId, 'watchlistItem.groupId'),
+    groupName: readStringOrNull(record.groupName, 'watchlistItem.groupName'),
   }
 }
 

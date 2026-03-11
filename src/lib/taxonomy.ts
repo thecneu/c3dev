@@ -9,6 +9,12 @@ export type ThemeOption = {
   isSystem: boolean
 }
 
+export type ThemeGroupOption = {
+  id: number
+  themeId: number
+  name: string
+}
+
 export type TickerTaxonomyItem = {
   ticker: string
   isCash: boolean
@@ -16,6 +22,8 @@ export type TickerTaxonomyItem = {
   strategyBucket: StrategyBucket | null
   themeId: number | null
   themeName: string | null
+  groupId?: number | null
+  groupName?: string | null
 }
 
 export type TaxonomyBreakdown = {

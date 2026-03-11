@@ -160,13 +160,15 @@ function sanitizeSortDirection(
 }
 
 function defaultDirectionForSortKey(key: AggregatedTableSortKey): SortDirection {
-  return key === 'ticker' ? 'asc' : 'desc'
+  return key === 'ticker' || key === 'category' ? 'asc' : 'desc'
 }
 
 function fromSortToken(token: SortToken): AggregatedTableSortKey {
   switch (token) {
     case 'ticker':
       return 'ticker'
+    case 'category':
+      return 'category'
     case 'day':
       return 'dayChangePercent'
     case 'total':
@@ -182,6 +184,8 @@ function toSortToken(key: AggregatedTableSortKey): SortToken {
   switch (key) {
     case 'ticker':
       return 'ticker'
+    case 'category':
+      return 'category'
     case 'dayChangePercent':
       return 'day'
     case 'totalDollar':
@@ -193,11 +197,12 @@ function toSortToken(key: AggregatedTableSortKey): SortToken {
   }
 }
 
-type SortToken = 'ticker' | 'day' | 'total' | 'context' | 'percent'
+type SortToken = 'ticker' | 'category' | 'day' | 'total' | 'context' | 'percent'
 
 function isSortToken(value: string): value is SortToken {
   return (
     value === 'ticker' ||
+    value === 'category' ||
     value === 'day' ||
     value === 'total' ||
     value === 'context' ||

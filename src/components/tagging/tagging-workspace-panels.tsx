@@ -1,11 +1,12 @@
 import { type UpdateTickerTaxonomyPayload, type UpdateWatchlistItemPayload, type WatchlistItem } from '@/api/types'
-import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
+import { type ThemeGroupOption, type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
 
 import { ThemeManager } from '@/components/tagging/theme-manager'
 import { TickerTaxonomyTable } from '@/components/tagging/ticker-taxonomy-table'
 import { WatchlistThemeTable } from '@/components/tagging/watchlist-theme-table'
 
 type TaggingWorkspacePanelsProps = {
+  onCreateGroup: (themeId: number, name: string) => Promise<void>
   onCreateTheme: (name: string) => Promise<void>
   onDeleteTheme: (themeId: number) => Promise<void>
   onRenameTheme: (themeId: number, name: string) => Promise<void>
@@ -18,24 +19,29 @@ type TaggingWorkspacePanelsProps = {
     payload: UpdateWatchlistItemPayload,
   ) => Promise<void>
   pendingThemeAction: 'create' | 'rename' | 'delete' | null
+  pendingGroupThemeId: number | null
   pendingThemeId: number | null
   pendingTicker: string | null
   pendingWatchlistItemId: number | null
+  groups: ThemeGroupOption[]
   themes: ThemeOption[]
   tickerRows: TickerTaxonomyItem[]
   watchlistItems: WatchlistItem[]
 }
 
 export function TaggingWorkspacePanels({
+  onCreateGroup,
   onCreateTheme,
   onDeleteTheme,
   onRenameTheme,
   onSaveTickerTaxonomy,
   onSaveWatchlistItem,
+  pendingGroupThemeId,
   pendingThemeAction,
   pendingThemeId,
   pendingTicker,
   pendingWatchlistItemId,
+  groups,
   themes,
   tickerRows,
   watchlistItems,
@@ -43,22 +49,27 @@ export function TaggingWorkspacePanels({
   return (
     <>
       <TickerTaxonomyTable
+        groups={groups}
         onSave={onSaveTickerTaxonomy}
         pendingTicker={pendingTicker}
         rows={tickerRows}
         themes={themes}
       />
       <WatchlistThemeTable
+        groups={groups}
         items={watchlistItems}
         onSave={onSaveWatchlistItem}
         pendingItemId={pendingWatchlistItemId}
         themes={themes}
       />
       <ThemeManager
+        groups={groups}
+        onCreateGroup={onCreateGroup}
         onCreate={onCreateTheme}
         onDelete={onDeleteTheme}
         onRename={onRenameTheme}
         pendingAction={pendingThemeAction}
+        pendingGroupThemeId={pendingGroupThemeId}
         pendingThemeId={pendingThemeId}
         themes={themes}
       />

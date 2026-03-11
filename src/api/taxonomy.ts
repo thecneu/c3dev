@@ -1,7 +1,12 @@
-import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
+import { type ThemeGroupOption, type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
 
 import { fetchJson } from './client'
-import { parseThemeOption, parseTickerTaxonomyData, parseTickerTaxonomyItem } from './parsers'
+import {
+  parseThemeGroupOption,
+  parseThemeOption,
+  parseTickerTaxonomyData,
+  parseTickerTaxonomyItem,
+} from './parsers'
 import { type TickerTaxonomyData, type UpdateTickerTaxonomyPayload } from './types'
 
 export async function fetchTickerTaxonomy(): Promise<TickerTaxonomyData> {
@@ -23,6 +28,15 @@ export async function updateTickerTaxonomy(
 export async function createTheme(name: string): Promise<ThemeOption> {
   return parseThemeOption(
     await fetchJson('/api/themes', {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  )
+}
+
+export async function createThemeGroup(themeId: number, name: string): Promise<ThemeGroupOption> {
+  return parseThemeGroupOption(
+    await fetchJson(`/api/themes/${themeId}/groups`, {
       method: 'POST',
       body: JSON.stringify({ name }),
     }),

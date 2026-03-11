@@ -1,12 +1,13 @@
 import { useCallback } from 'react'
 import { type UpdateTickerTaxonomyPayload } from '@/api/types'
-import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
+import { type ThemeGroupOption, type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
 import { TickerTaxonomyRow } from '@/components/tagging/ticker-taxonomy-row'
 import { useTickerTaxonomyTableState } from '@/components/tagging/helpers/use-ticker-taxonomy-table-state'
 import { Button } from '@/components/ui/button'
 
 type TickerTaxonomyTableProps = {
   rows: TickerTaxonomyItem[]
+  groups: ThemeGroupOption[]
   themes: ThemeOption[]
   pendingTicker: string | null
   onSave: (ticker: string, payload: UpdateTickerTaxonomyPayload) => Promise<void>
@@ -14,6 +15,7 @@ type TickerTaxonomyTableProps = {
 
 export function TickerTaxonomyTable({
   rows,
+  groups,
   themes,
   pendingTicker,
   onSave,
@@ -26,9 +28,11 @@ export function TickerTaxonomyTable({
     onAssetTypeChange,
     onStrategyBucketChange,
     onThemeChange,
+    onGroupChange,
     onSaveRow,
     onSaveAll,
   } = useTickerTaxonomyTableState({
+    groups,
     rows,
     themes,
     pendingTicker,
@@ -70,6 +74,7 @@ export function TickerTaxonomyTable({
               <th className='px-2 py-1.5 text-left'>Type</th>
               <th className='px-2 py-1.5 text-left'>Strategy</th>
               <th className='px-2 py-1.5 text-left'>Theme</th>
+              <th className='px-2 py-1.5 text-left'>Group</th>
               <th className='px-2 py-1.5 text-right'>Action</th>
             </tr>
           </thead>
@@ -79,11 +84,13 @@ export function TickerTaxonomyTable({
                 <TickerTaxonomyRow
                   key={entry.row.ticker}
                   allowedThemes={entry.allowedThemes}
+                  allowedGroups={entry.allowedGroups}
                   draft={entry.draft}
                   errorText={entry.errorText}
                   hasChanged={entry.hasChanged}
                   isDisabled={isSavingAll || entry.isSavingRow}
                   isSavingRow={entry.isSavingRow}
+                  onGroupChange={onGroupChange}
                   onAssetTypeChange={onAssetTypeChange}
                   onSave={onSaveRow}
                   onStrategyBucketChange={onStrategyBucketChange}

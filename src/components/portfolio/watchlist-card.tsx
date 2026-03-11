@@ -221,7 +221,12 @@ function WatchlistRow({ deleteItemId, item, onDelete, price }: WatchlistRowProps
           {item.ticker}
         </span>
       </td>
-      <td className="px-2 py-1.5">{item.themeName ? formatThemeDisplayName(item.themeName) : ''}</td>
+      <td className="px-2 py-1.5">
+        {item.themeName ? <p>{formatThemeDisplayName(item.themeName)}</p> : null}
+        {item.groupName ? (
+          <p className="text-muted-foreground text-xs">{formatThemeDisplayName(item.groupName)}</p>
+        ) : null}
+      </td>
       <td className={cn('px-2 py-1.5', dayChangeClassName(price))}>{formatDayChange(price)}</td>
       <td className="px-2 py-1.5 text-right">{formatPrice(price)}</td>
     </tr>
@@ -245,7 +250,7 @@ function compareItems({
   if (sortKey === 'ticker') {
     result = left.ticker.localeCompare(right.ticker)
   } else if (sortKey === 'category') {
-    result = formatCategory(left).localeCompare(formatCategory(right))
+    return compareCategory(left, right, sortDirection)
   } else {
     result = readPercentValue(pricesByTicker[left.ticker]) - readPercentValue(pricesByTicker[right.ticker])
   }
@@ -253,8 +258,49 @@ function compareItems({
   return sortDirection === 'asc' ? result : result * -1
 }
 
-function formatCategory(item: WatchlistItem): string {
+function compareCategory(
+  left: WatchlistItem,
+  right: WatchlistItem,
+  sortDirection: SortDirection,
+): number {
+  const themeCompare = formatTheme(left).localeCompare(formatTheme(right))
+  if (themeCompare !== 0) {
+    return sortDirection === 'asc' ? themeCompare : themeCompare * -1
+  }
+
+  const groupCompare = compareGroup(left, right, sortDirection)
+  if (groupCompare !== 0) {
+    return groupCompare
+  }
+
+  return left.ticker.localeCompare(right.ticker)
+}
+
+function formatTheme(item: WatchlistItem): string {
   return item.themeName ? formatThemeDisplayName(item.themeName) : ''
+}
+
+function compareGroup(
+  left: WatchlistItem,
+  right: WatchlistItem,
+  sortDirection: SortDirection,
+): number {
+  const leftGroup = left.groupName ? formatThemeDisplayName(left.groupName) : null
+  const rightGroup = right.groupName ? formatThemeDisplayName(right.groupName) : null
+  if (leftGroup === null && rightGroup === null) {
+    return 0
+  }
+  if (leftGroup === null) {
+    return 1
+  }
+  if (rightGroup === null) {
+    return -1
+  }
+  const groupCompare = leftGroup.localeCompare(rightGroup)
+  if (groupCompare === 0) {
+    return 0
+  }
+  return sortDirection === 'asc' ? groupCompare : groupCompare * -1
 }
 
 function formatPrice(price: PriceItem | undefined): string {

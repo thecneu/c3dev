@@ -3,7 +3,7 @@ import { type ChangeEvent } from 'react'
 
 import { type UpdateTickerTaxonomyPayload } from '@/api/types'
 import { formatThemeDisplayName } from '@/lib/theme-label'
-import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
+import { type ThemeGroupOption, type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
 
 import { Button } from '@/components/ui/button'
 
@@ -11,6 +11,7 @@ type TickerTaxonomyRowProps = {
   row: TickerTaxonomyItem
   draft: UpdateTickerTaxonomyPayload
   allowedThemes: ThemeOption[]
+  allowedGroups: ThemeGroupOption[]
   errorText: string
   isSavingRow: boolean
   isDisabled: boolean
@@ -18,6 +19,7 @@ type TickerTaxonomyRowProps = {
   onAssetTypeChange: (row: TickerTaxonomyItem, value: string) => void
   onStrategyBucketChange: (row: TickerTaxonomyItem, value: string) => void
   onThemeChange: (row: TickerTaxonomyItem, value: string) => void
+  onGroupChange: (row: TickerTaxonomyItem, value: string) => void
   onSave: (row: TickerTaxonomyItem) => Promise<void>
 }
 
@@ -25,6 +27,7 @@ export function TickerTaxonomyRow({
   row,
   draft,
   allowedThemes,
+  allowedGroups,
   errorText,
   isSavingRow,
   isDisabled,
@@ -32,6 +35,7 @@ export function TickerTaxonomyRow({
   onAssetTypeChange,
   onStrategyBucketChange,
   onThemeChange,
+  onGroupChange,
   onSave,
 }: TickerTaxonomyRowProps) {
   const { isCash, ticker } = row
@@ -52,6 +56,12 @@ export function TickerTaxonomyRow({
       onThemeChange(row, event.target.value)
     },
     [onThemeChange, row],
+  )
+  const handleGroupSelect = useCallback(
+    (event: ChangeEvent<HTMLSelectElement>) => {
+      onGroupChange(row, event.target.value)
+    },
+    [onGroupChange, row],
   )
   const handleSaveClick = useCallback(() => {
     void onSave(row)
@@ -99,6 +109,24 @@ export function TickerTaxonomyRow({
           ))}
         </select>
         {errorText ? <p className='mt-1 text-xs text-destructive'>{errorText}</p> : null}
+      </td>
+      <td className='px-2 py-1.5'>
+        {allowedGroups.length > 0 ? (
+          <select
+            aria-label={`Group for ${ticker}`}
+            className='w-full rounded border border-border bg-background px-2 py-1 text-sm'
+            disabled={isCash || draft.themeId === null || isDisabled}
+            onChange={handleGroupSelect}
+            value={draft.groupId ?? ''}
+          >
+            <option value=''>Unclassified</option>
+            {allowedGroups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {formatThemeDisplayName(group.name)}
+              </option>
+            ))}
+          </select>
+        ) : null}
       </td>
       <td className='px-2 py-1.5 text-right'>
         <Button

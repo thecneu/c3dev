@@ -270,6 +270,7 @@ export function HomePage() {
               rows={tableDisplayRows}
               selectedTotalDollar={tableSelectedTotalDollar}
               sort={tableSort}
+              taxonomyByTicker={taxonomyByTicker}
               targetDollarByTicker={targetDollarByTicker}
               targetPercentOfContextByTicker={targetPercentOfContextByTicker}
               targetPercentOfSelectedByTicker={targetPercentOfSelectedByTicker}

@@ -27,6 +27,7 @@ import {
 } from '@/api/ticker-targets'
 import {
   createTheme,
+  createThemeGroup,
   deleteTheme,
   fetchTickerTaxonomy,
   renameTheme,
@@ -291,6 +292,24 @@ export function useCreateThemeMutation(): UseMutationResult<void, Error, { name:
   return useMutation<void, Error, { name: string }>({
     mutationFn: async ({ name }) => {
       await createTheme(name)
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist() })
+    },
+  })
+}
+
+export function useCreateThemeGroupMutation(): UseMutationResult<
+  void,
+  Error,
+  { themeId: number; name: string }
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, Error, { themeId: number; name: string }>({
+    mutationFn: async ({ themeId, name }) => {
+      await createThemeGroup(themeId, name)
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })

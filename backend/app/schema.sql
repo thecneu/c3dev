@@ -21,6 +21,13 @@ CREATE TABLE IF NOT EXISTS categories (
     is_system INTEGER NOT NULL DEFAULT 0 CHECK(is_system IN (0, 1))
 );
 
+CREATE TABLE IF NOT EXISTS theme_groups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    theme_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    UNIQUE(theme_id, name)
+);
+
 CREATE TABLE IF NOT EXISTS tickers (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     symbol TEXT NOT NULL UNIQUE,
@@ -28,7 +35,8 @@ CREATE TABLE IF NOT EXISTS tickers (
     type TEXT NOT NULL CHECK(type IN ('stock', 'etf', 'crypto', 'cash')),
     asset_type TEXT CHECK(asset_type IN ('stock', 'etf')),
     bucket_id INTEGER REFERENCES categories(id),
-    theme_id INTEGER REFERENCES categories(id)
+    theme_id INTEGER REFERENCES categories(id),
+    group_id INTEGER REFERENCES theme_groups(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS allocation_nodes (
@@ -69,6 +77,7 @@ CREATE TABLE IF NOT EXISTS watchlist_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ticker TEXT NOT NULL,
     theme_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    group_id INTEGER REFERENCES theme_groups(id) ON DELETE SET NULL,
     created_at_iso TEXT NOT NULL,
     updated_at_iso TEXT NOT NULL
 );

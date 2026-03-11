@@ -53,6 +53,7 @@ export type AggregatedTableResult = {
 
 export type AggregatedTableSortKey =
   | 'ticker'
+  | 'category'
   | 'dayChangePercent'
   | 'totalDollar'
   | 'themeEtfPercent'

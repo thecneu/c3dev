@@ -18,6 +18,7 @@ Turn holdings + target context into a first practical DCA recommendation workflo
 - [x] Done: Add saved holdings-side watchlist with submit-time ticker validation.
 - [x] Done: Simplify the watchlist to ticker-only entry on holdings and move category assignment to a dedicated Tagging watchlist theme table.
 - [x] Done: Add `Save All` to the Tagging watchlist theme table, matching ticker taxonomy batch-save semantics for changed rows.
+- [x] Done: Add optional theme-owned `group` annotations for ticker taxonomy and watchlist rows, with two-line category display and category-sort grouping in holdings/watchlist.
 - [ ] Planned: Define v1 recommendation scoring inputs/weights using current holdings, target deltas, and existing filter context.
 - [ ] Planned: Implement pure ranking helpers with focused tests for deterministic candidate ordering.
 - [ ] Planned: Add a portfolio recommendation surface for "what to buy today" with clear explainability fields.

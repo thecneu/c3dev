@@ -21,6 +21,7 @@ from .models import (
     PortfolioTargetItemResponse,
     PortfolioViewResponse,
     StrategyBucket,
+    ThemeGroupOptionResponse,
     ThemeOptionResponse,
     TickerTargetItemResponse,
     TickerTaxonomyItemResponse,
@@ -460,10 +461,13 @@ def fetch_ticker_taxonomy() -> TickerTaxonomyResponse:
                 t.asset_type AS asset_type,
                 b.name AS bucket_name,
                 th.id AS theme_id,
-                th.name AS theme_name
+                th.name AS theme_name,
+                tg.id AS group_id,
+                tg.name AS group_name
             FROM tickers t
             LEFT JOIN categories b ON b.id = t.bucket_id
             LEFT JOIN categories th ON th.id = t.theme_id
+            LEFT JOIN theme_groups tg ON tg.id = t.group_id
             ORDER BY t.symbol ASC
             """
         ).fetchall()
@@ -474,6 +478,14 @@ def fetch_ticker_taxonomy() -> TickerTaxonomyResponse:
             FROM categories
             WHERE level = 'theme'
             ORDER BY is_system DESC, name ASC
+            """
+        ).fetchall()
+
+        groups = connection.execute(
+            """
+            SELECT id, theme_id, name
+            FROM theme_groups
+            ORDER BY theme_id ASC, name ASC
             """
         ).fetchall()
 
@@ -490,6 +502,8 @@ def fetch_ticker_taxonomy() -> TickerTaxonomyResponse:
                 strategyBucket=_read_strategy_bucket(row["bucket_name"]),
                 themeId=int(row["theme_id"]) if row["theme_id"] is not None else None,
                 themeName=str(row["theme_name"]) if row["theme_name"] is not None else None,
+                groupId=int(row["group_id"]) if row["group_id"] is not None else None,
+                groupName=str(row["group_name"]) if row["group_name"] is not None else None,
             )
         )
 
@@ -503,6 +517,14 @@ def fetch_ticker_taxonomy() -> TickerTaxonomyResponse:
                 isSystem=bool(int(row["is_system"])),
             )
             for row in themes
+        ],
+        groups=[
+            ThemeGroupOptionResponse(
+                id=int(row["id"]),
+                themeId=int(row["theme_id"]),
+                name=str(row["name"]),
+            )
+            for row in groups
         ],
     )
 
@@ -547,11 +569,30 @@ def save_ticker_taxonomy(
                 raise ValueError("Selected theme does not exist.")
             theme_name = str(theme_row["name"])
 
+        group_id: int | None = None
+        group_name: str | None = None
+        if payload.groupId is not None:
+            group_row = connection.execute(
+                """
+                SELECT id, theme_id, name
+                FROM theme_groups
+                WHERE id = ?
+                """,
+                (payload.groupId,),
+            ).fetchone()
+            if group_row is None:
+                raise ValueError("Selected group does not exist.")
+            if payload.themeId is None or int(group_row["theme_id"]) != payload.themeId:
+                raise ValueError("Group must belong to the selected theme.")
+            group_id = int(group_row["id"])
+            group_name = str(group_row["name"])
+
         _validate_taxonomy_combination(
             is_cash=is_cash,
             asset_type=payload.assetType,
             strategy_bucket=strategy_bucket,
             theme_name=theme_name,
+            group_name=group_name,
         )
 
         bucket_id: int | None = None
@@ -574,13 +615,15 @@ def save_ticker_taxonomy(
             SET
                 asset_type = ?,
                 bucket_id = ?,
-                theme_id = ?
+                theme_id = ?,
+                group_id = ?
             WHERE id = ?
             """,
             (
                 payload.assetType,
                 bucket_id,
                 payload.themeId,
+                group_id,
                 ticker_id,
             ),
         )
@@ -609,6 +652,41 @@ def create_theme(name: str) -> ThemeOptionResponse:
         raise ValueError(f"Theme '{normalized_name}' already exists.") from exc
 
     return ThemeOptionResponse(id=theme_id, name=normalized_name, isSystem=False)
+
+
+def create_theme_group(theme_id: int, name: str) -> ThemeGroupOptionResponse:
+    normalized_name = _normalize_theme_name(name)
+    if not normalized_name:
+        raise ValueError("Group name is required.")
+
+    with get_connection() as connection:
+        theme_row = connection.execute(
+            """
+            SELECT id, is_system
+            FROM categories
+            WHERE id = ? AND level = 'theme'
+            """,
+            (theme_id,),
+        ).fetchone()
+        if theme_row is None:
+            raise ValueError("Theme not found.")
+
+        try:
+            cursor = connection.execute(
+                """
+                INSERT INTO theme_groups (theme_id, name)
+                VALUES (?, ?)
+                """,
+                (theme_id, normalized_name),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(f"Group '{normalized_name}' already exists for this theme.") from exc
+
+    return ThemeGroupOptionResponse(
+        id=int(cursor.lastrowid),
+        themeId=theme_id,
+        name=normalized_name,
+    )
 
 
 def rename_theme(theme_id: int, name: str) -> ThemeOptionResponse:
@@ -665,7 +743,15 @@ def delete_theme(theme_id: int) -> None:
         connection.execute(
             """
             UPDATE tickers
-            SET theme_id = NULL
+            SET theme_id = NULL, group_id = NULL
+            WHERE theme_id = ?
+            """,
+            (theme_id,),
+        )
+        connection.execute(
+            """
+            UPDATE watchlist_items
+            SET theme_id = NULL, group_id = NULL
             WHERE theme_id = ?
             """,
             (theme_id,),
@@ -684,9 +770,12 @@ def fetch_watchlist_items() -> list[WatchlistItemResponse]:
                 wi.id AS id,
                 wi.ticker AS ticker,
                 th.id AS theme_id,
-                th.name AS theme_name
+                th.name AS theme_name,
+                tg.id AS group_id,
+                tg.name AS group_name
             FROM watchlist_items wi
             LEFT JOIN categories th ON th.id = wi.theme_id AND th.level = 'theme'
+            LEFT JOIN theme_groups tg ON tg.id = wi.group_id
             ORDER BY wi.id ASC
             """
         ).fetchall()
@@ -706,9 +795,10 @@ def create_watchlist_item(payload: CreateWatchlistItemRequest) -> WatchlistItemR
             INSERT INTO watchlist_items (
                 ticker,
                 theme_id,
+                group_id,
                 created_at_iso,
                 updated_at_iso
-            ) VALUES (?, NULL, ?, ?)
+            ) VALUES (?, NULL, NULL, ?, ?)
             """,
             (
                 normalized_ticker,
@@ -723,6 +813,8 @@ def create_watchlist_item(payload: CreateWatchlistItemRequest) -> WatchlistItemR
         ticker=normalized_ticker,
         themeId=None,
         themeName=None,
+        groupId=None,
+        groupName=None,
     )
 
 
@@ -755,13 +847,29 @@ def update_watchlist_item(
             if theme_row is None:
                 raise ValueError("Theme not found.")
 
+        group_id: int | None = None
+        if payload.groupId is not None:
+            group_row = connection.execute(
+                """
+                SELECT id, theme_id
+                FROM theme_groups
+                WHERE id = ?
+                """,
+                (payload.groupId,),
+            ).fetchone()
+            if group_row is None:
+                raise ValueError("Group not found.")
+            if payload.themeId is None or int(group_row["theme_id"]) != payload.themeId:
+                raise ValueError("Group must belong to the selected theme.")
+            group_id = int(group_row["id"])
+
         connection.execute(
             """
             UPDATE watchlist_items
-            SET theme_id = ?, updated_at_iso = ?
+            SET theme_id = ?, group_id = ?, updated_at_iso = ?
             WHERE id = ?
             """,
-            (payload.themeId, updated_at_iso, item_id),
+            (payload.themeId, group_id, updated_at_iso, item_id),
         )
         row = connection.execute(
             """
@@ -769,9 +877,12 @@ def update_watchlist_item(
                 wi.id AS id,
                 wi.ticker AS ticker,
                 th.id AS theme_id,
-                th.name AS theme_name
+                th.name AS theme_name,
+                tg.id AS group_id,
+                tg.name AS group_name
             FROM watchlist_items wi
             LEFT JOIN categories th ON th.id = wi.theme_id AND th.level = 'theme'
+            LEFT JOIN theme_groups tg ON tg.id = wi.group_id
             WHERE wi.id = ?
             """,
             (item_id,),
@@ -808,10 +919,13 @@ def fetch_ticker_taxonomy_item(symbol: str) -> TickerTaxonomyItemResponse:
                 t.asset_type AS asset_type,
                 b.name AS bucket_name,
                 th.id AS theme_id,
-                th.name AS theme_name
+                th.name AS theme_name,
+                tg.id AS group_id,
+                tg.name AS group_name
             FROM tickers t
             LEFT JOIN categories b ON b.id = t.bucket_id
             LEFT JOIN categories th ON th.id = t.theme_id
+            LEFT JOIN theme_groups tg ON tg.id = t.group_id
             WHERE t.symbol = ?
             """,
             (symbol,),
@@ -827,6 +941,8 @@ def fetch_ticker_taxonomy_item(symbol: str) -> TickerTaxonomyItemResponse:
         strategyBucket=_read_strategy_bucket(row["bucket_name"]),
         themeId=int(row["theme_id"]) if row["theme_id"] is not None else None,
         themeName=str(row["theme_name"]) if row["theme_name"] is not None else None,
+        groupId=int(row["group_id"]) if row["group_id"] is not None else None,
+        groupName=str(row["group_name"]) if row["group_name"] is not None else None,
     )
 
 
@@ -1299,6 +1415,8 @@ def _build_watchlist_item_response(row: sqlite3.Row) -> WatchlistItemResponse:
         ticker=str(row["ticker"]),
         themeId=int(row["theme_id"]) if row["theme_id"] is not None else None,
         themeName=str(row["theme_name"]) if row["theme_name"] is not None else None,
+        groupId=int(row["group_id"]) if row["group_id"] is not None else None,
+        groupName=str(row["group_name"]) if row["group_name"] is not None else None,
     )
 
 
@@ -1351,19 +1469,29 @@ def _validate_taxonomy_combination(
     asset_type: AssetType | None,
     strategy_bucket: StrategyBucket | None,
     theme_name: str | None,
+    group_name: str | None,
 ) -> None:
     if is_cash:
-        if asset_type is not None or strategy_bucket is not None or theme_name is not None:
-            raise ValueError("Cash ticker taxonomy cannot include type, bucket, or theme.")
+        if (
+            asset_type is not None
+            or strategy_bucket is not None
+            or theme_name is not None
+            or group_name is not None
+        ):
+            raise ValueError("Cash ticker taxonomy cannot include type, bucket, theme, or group.")
         return
 
     if asset_type is None:
-        if strategy_bucket is not None or theme_name is not None:
-            raise ValueError("Unclassified non-cash tickers must keep bucket and theme empty.")
+        if strategy_bucket is not None or theme_name is not None or group_name is not None:
+            raise ValueError(
+                "Unclassified non-cash tickers must keep bucket, theme, and group empty."
+            )
         return
 
     if strategy_bucket is None and theme_name is not None:
         raise ValueError("Theme cannot be set without a strategy bucket.")
+    if theme_name is None and group_name is not None:
+        raise ValueError("Group cannot be set without a theme.")
 
     if strategy_bucket == "core" and asset_type == "etf":
         if theme_name is None:

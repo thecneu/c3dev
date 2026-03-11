@@ -77,7 +77,7 @@ describe('WatchlistThemeTable', () => {
     await user.selectOptions(screen.getByLabelText('Watchlist theme for RKLB'), '1')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
-    expect(onSave).toHaveBeenCalledWith(10, { themeId: 1 })
+    expect(onSave).toHaveBeenCalledWith(10, { themeId: 1, groupId: null })
   })
 
   it('saves only changed rows from Save All and reflects changed count', async () => {
@@ -102,8 +102,8 @@ describe('WatchlistThemeTable', () => {
       expect(onSave).toHaveBeenCalledTimes(2)
     })
 
-    expect(onSave).toHaveBeenNthCalledWith(1, 11, { themeId: 1 })
-    expect(onSave).toHaveBeenNthCalledWith(2, 10, { themeId: 1 })
+    expect(onSave).toHaveBeenNthCalledWith(1, 11, { themeId: 1, groupId: null })
+    expect(onSave).toHaveBeenNthCalledWith(2, 10, { themeId: 1, groupId: null })
   })
 
   it('allows clearing a selected theme back to Unclassified', async () => {
@@ -129,7 +129,7 @@ describe('WatchlistThemeTable', () => {
     await waitFor(() => {
       expect(onSave).toHaveBeenCalledTimes(1)
     })
-    expect(onSave).toHaveBeenCalledWith(11, { themeId: null })
+    expect(onSave).toHaveBeenCalledWith(11, { themeId: null, groupId: null })
   })
 
   it('disables Save All when there are no changed rows', () => {

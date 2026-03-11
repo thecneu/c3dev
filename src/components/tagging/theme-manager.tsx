@@ -1,32 +1,54 @@
 import { useCallback, useState } from 'react'
 import { type ChangeEvent } from 'react'
 
-import { type ThemeOption } from '@/lib/taxonomy'
+import { formatThemeDisplayName } from '@/lib/theme-label'
+import { type ThemeGroupOption, type ThemeOption } from '@/lib/taxonomy'
 
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
+const EMPTY_GROUPS: ThemeGroupOption[] = []
+
 type ThemeManagerProps = {
+  groups: ThemeGroupOption[]
   themes: ThemeOption[]
+  pendingGroupThemeId: number | null
   pendingAction: 'create' | 'rename' | 'delete' | null
   pendingThemeId: number | null
+  onCreateGroup: (themeId: number, name: string) => Promise<void>
   onCreate: (name: string) => Promise<void>
   onRename: (themeId: number, name: string) => Promise<void>
   onDelete: (themeId: number) => Promise<void>
 }
 
 export function ThemeManager({
+  groups,
   themes,
+  pendingGroupThemeId,
   pendingAction,
   pendingThemeId,
+  onCreateGroup,
   onCreate,
   onRename,
   onDelete,
 }: ThemeManagerProps) {
   const [newThemeName, setNewThemeName] = useState('')
+  const [newGroupByThemeId, setNewGroupByThemeId] = useState<Record<number, string>>({})
+  const [expandedGroupThemeId, setExpandedGroupThemeId] = useState<number | null>(null)
   const [renameById, setRenameById] = useState<Record<number, string>>({})
   const [errorText, setErrorText] = useState<string | null>(null)
   const sortedThemes = [...themes].sort((left, right) => left.name.localeCompare(right.name))
+  const groupsByThemeId = groups.reduce<Record<number, ThemeGroupOption[]>>((accumulator, group) => {
+    if (!accumulator[group.themeId]) {
+      accumulator[group.themeId] = []
+    }
+    accumulator[group.themeId]?.push(group)
+    return accumulator
+  }, {})
+
+  for (const themeId of Object.keys(groupsByThemeId)) {
+    groupsByThemeId[Number(themeId)]?.sort((left, right) => left.name.localeCompare(right.name))
+  }
 
   const handleCreate = useCallback(async () => {
     const normalized = normalizeThemeName(newThemeName)
@@ -69,6 +91,33 @@ export function ThemeManager({
   const handleCreateClick = useCallback(() => {
     void handleCreate()
   }, [handleCreate])
+
+  const handleNewGroupValueChange = useCallback((themeId: number, value: string) => {
+    setNewGroupByThemeId((current) => ({
+      ...current,
+      [themeId]: value,
+    }))
+  }, [])
+
+  const handleToggleGroupEditor = useCallback((themeId: number) => {
+    setExpandedGroupThemeId((current) => (current === themeId ? null : themeId))
+  }, [])
+
+  const handleCreateGroup = useCallback(async (themeId: number) => {
+    const normalized = normalizeThemeName(newGroupByThemeId[themeId] ?? '')
+    if (!normalized) {
+      setErrorText('Group name is required.')
+      return
+    }
+
+    await onCreateGroup(themeId, normalized)
+    setNewGroupByThemeId((current) => ({
+      ...current,
+      [themeId]: '',
+    }))
+    setExpandedGroupThemeId(themeId)
+    setErrorText(null)
+  }, [newGroupByThemeId, onCreateGroup])
 
   return (
     <section className='space-y-2 rounded-md border border-border p-3'>
@@ -116,8 +165,15 @@ export function ThemeManager({
                   key={theme.id}
                   isDeleting={isDeleting}
                   isRenaming={isRenaming}
+                  groups={groupsByThemeId[theme.id] ?? EMPTY_GROUPS}
+                  isAddingGroup={pendingGroupThemeId === theme.id}
+                  isGroupEditorOpen={expandedGroupThemeId === theme.id}
+                  newGroupValue={newGroupByThemeId[theme.id] ?? ''}
+                  onCreateGroup={handleCreateGroup}
                   onDelete={handleDelete}
                   onRename={handleRename}
+                  onToggleGroupEditor={handleToggleGroupEditor}
+                  onNewGroupValueChange={handleNewGroupValueChange}
                   onRenameValueChange={handleRenameValueChange}
                   renameValue={renameValue}
                   theme={theme}
@@ -136,21 +192,35 @@ function normalizeThemeName(raw: string): string {
 }
 
 type ThemeRowProps = {
+  groups: ThemeGroupOption[]
+  isAddingGroup: boolean
   theme: ThemeOption
+  isGroupEditorOpen: boolean
+  newGroupValue: string
   renameValue: string
   isRenaming: boolean
   isDeleting: boolean
+  onCreateGroup: (themeId: number) => Promise<void>
   onRenameValueChange: (themeId: number, value: string) => void
+  onNewGroupValueChange: (themeId: number, value: string) => void
+  onToggleGroupEditor: (themeId: number) => void
   onRename: (theme: ThemeOption) => Promise<void>
   onDelete: (theme: ThemeOption) => Promise<void>
 }
 
 function ThemeRow({
+  groups,
+  isAddingGroup,
   theme,
+  isGroupEditorOpen,
+  newGroupValue,
   renameValue,
   isRenaming,
   isDeleting,
+  onCreateGroup,
   onRenameValueChange,
+  onNewGroupValueChange,
+  onToggleGroupEditor,
   onRename,
   onDelete,
 }: ThemeRowProps) {
@@ -167,6 +237,18 @@ function ThemeRow({
   const handleDeleteClick = useCallback(() => {
     void onDelete(theme)
   }, [onDelete, theme])
+  const handleToggleGroupClick = useCallback(() => {
+    onToggleGroupEditor(theme.id)
+  }, [onToggleGroupEditor, theme.id])
+  const handleGroupInputChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>) => {
+      onNewGroupValueChange(theme.id, event.target.value)
+    },
+    [onNewGroupValueChange, theme.id],
+  )
+  const handleAddGroupClick = useCallback(() => {
+    void onCreateGroup(theme.id)
+  }, [onCreateGroup, theme.id])
 
   return (
     <tr className='border-t border-border'>
@@ -176,9 +258,47 @@ function ThemeRow({
           onChange={handleRenameInputChange}
           value={renameValue}
         />
+        {groups.length > 0 ? (
+          <div className='mt-2 space-y-1'>
+            {groups.map((group) => (
+              <p className='pl-4 text-xs text-muted-foreground' key={group.id}>
+                {formatThemeDisplayName(group.name)}
+              </p>
+            ))}
+          </div>
+        ) : null}
+        {isGroupEditorOpen ? (
+          <div className='mt-2 flex max-w-sm items-center gap-2 pl-4'>
+            <Input
+              aria-label={`New group for ${theme.name}`}
+              disabled={isSystemTheme || isRenaming || isDeleting || isAddingGroup}
+              onChange={handleGroupInputChange}
+              value={newGroupValue}
+            />
+            <Button
+              disabled={isSystemTheme || isRenaming || isDeleting || isAddingGroup}
+              onClick={handleAddGroupClick}
+              size='sm'
+              type='button'
+              variant='outline'
+            >
+              {isAddingGroup ? 'Adding...' : 'Add Group'}
+            </Button>
+          </div>
+        ) : null}
       </td>
       <td className='w-0 px-2 py-1.5 text-right whitespace-nowrap'>
         <div className='flex justify-end gap-2'>
+          <Button
+            aria-label='+'
+            disabled={isRenaming || isDeleting}
+            onClick={handleToggleGroupClick}
+            size='sm'
+            type='button'
+            variant='outline'
+          >
+            +
+          </Button>
           <Button
             disabled={isSystemTheme || isRenaming || isDeleting || renameValue.trim() === theme.name}
             onClick={handleRenameClick}

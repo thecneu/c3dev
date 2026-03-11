@@ -1,5 +1,5 @@
 import { type UpdateTickerTaxonomyPayload } from '@/api/types'
-import { type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
+import { type ThemeGroupOption, type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
 
 export function compareTickerRowsByStrategyThemeTicker(
   leftRow: TickerTaxonomyItem,
@@ -7,6 +7,7 @@ export function compareTickerRowsByStrategyThemeTicker(
   rightRow: TickerTaxonomyItem,
   rightPayload: UpdateTickerTaxonomyPayload,
   themeById: Record<number, ThemeOption>,
+  groupById: Record<number, ThemeGroupOption>,
 ): number {
   const leftStrategyPriority = getStrategyPriority(leftPayload.strategyBucket)
   const rightStrategyPriority = getStrategyPriority(rightPayload.strategyBucket)
@@ -25,6 +26,11 @@ export function compareTickerRowsByStrategyThemeTicker(
   const themeCompare = compareThemeSortName(leftRow, leftPayload, rightRow, rightPayload, themeById)
   if (themeCompare !== 0) {
     return themeCompare
+  }
+
+  const groupCompare = compareGroupSortName(leftRow, leftPayload, rightRow, rightPayload, groupById)
+  if (groupCompare !== 0) {
+    return groupCompare
   }
 
   return leftRow.ticker.localeCompare(rightRow.ticker)
@@ -49,6 +55,30 @@ function compareThemeSortName(
     const themeCompare = leftThemeName.localeCompare(rightThemeName)
     if (themeCompare !== 0) {
       return themeCompare
+    }
+  }
+  return 0
+}
+
+function compareGroupSortName(
+  leftRow: TickerTaxonomyItem,
+  leftPayload: UpdateTickerTaxonomyPayload,
+  rightRow: TickerTaxonomyItem,
+  rightPayload: UpdateTickerTaxonomyPayload,
+  groupById: Record<number, ThemeGroupOption>,
+): number {
+  const leftGroupName = getGroupSortName(leftRow, leftPayload, groupById)
+  const rightGroupName = getGroupSortName(rightRow, rightPayload, groupById)
+  if (leftGroupName !== rightGroupName) {
+    if (leftGroupName === null) {
+      return 1
+    }
+    if (rightGroupName === null) {
+      return -1
+    }
+    const groupCompare = leftGroupName.localeCompare(rightGroupName)
+    if (groupCompare !== 0) {
+      return groupCompare
     }
   }
   return 0
@@ -84,6 +114,23 @@ function getThemeSortName(
   }
   const fromMap = themeById[payload.themeId]?.name
   const fromRow = payload.themeId === row.themeId ? row.themeName : null
+  const resolved = fromMap ?? fromRow
+  if (!resolved) {
+    return null
+  }
+  return resolved.toLowerCase()
+}
+
+function getGroupSortName(
+  row: TickerTaxonomyItem,
+  payload: UpdateTickerTaxonomyPayload,
+  groupById: Record<number, ThemeGroupOption>,
+): string | null {
+  if (payload.groupId === null) {
+    return null
+  }
+  const fromMap = groupById[payload.groupId]?.name
+  const fromRow = payload.groupId === row.groupId ? row.groupName : null
   const resolved = fromMap ?? fromRow
   if (!resolved) {
     return null

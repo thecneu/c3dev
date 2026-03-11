@@ -22,6 +22,7 @@ def init_db() -> None:
     with get_connection() as connection:
         connection.executescript(schema_sql)
         migrate_categories_table(connection)
+        migrate_theme_groups_table(connection)
         migrate_tickers_table(connection)
         migrate_holdings_table(connection)
         migrate_ticker_targets_table(connection)
@@ -42,12 +43,32 @@ def migrate_categories_table(connection: sqlite3.Connection) -> None:
         )
 
 
+def migrate_theme_groups_table(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS theme_groups (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            theme_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+            name TEXT NOT NULL,
+            UNIQUE(theme_id, name)
+        )
+        """
+    )
+
+
 def migrate_tickers_table(connection: sqlite3.Connection) -> None:
     columns = connection.execute("PRAGMA table_info(tickers)").fetchall()
     column_names = {str(column["name"]) for column in columns}
     if "asset_type" not in column_names:
         connection.execute(
             "ALTER TABLE tickers ADD COLUMN asset_type TEXT CHECK(asset_type IN ('stock', 'etf'))"
+        )
+    if "group_id" not in column_names:
+        connection.execute(
+            """
+            ALTER TABLE tickers
+            ADD COLUMN group_id INTEGER REFERENCES theme_groups(id) ON DELETE SET NULL
+            """
         )
 
 
@@ -92,7 +113,7 @@ def migrate_ticker_targets_table(connection: sqlite3.Connection) -> None:
 def migrate_watchlist_tables(connection: sqlite3.Connection) -> None:
     columns = connection.execute("PRAGMA table_info(watchlist_items)").fetchall()
     column_names = {str(column["name"]) for column in columns}
-    expected_columns = {"id", "ticker", "theme_id", "created_at_iso", "updated_at_iso"}
+    expected_columns = {"id", "ticker", "theme_id", "group_id", "created_at_iso", "updated_at_iso"}
     has_legacy_columns = {"name", "watchlist_type", "category_id"} & column_names
 
     if not columns:
@@ -102,6 +123,7 @@ def migrate_watchlist_tables(connection: sqlite3.Connection) -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 ticker TEXT NOT NULL,
                 theme_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+                group_id INTEGER REFERENCES theme_groups(id) ON DELETE SET NULL,
                 created_at_iso TEXT NOT NULL,
                 updated_at_iso TEXT NOT NULL
             )
@@ -115,6 +137,7 @@ def migrate_watchlist_tables(connection: sqlite3.Connection) -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 ticker TEXT NOT NULL,
                 theme_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+                group_id INTEGER REFERENCES theme_groups(id) ON DELETE SET NULL,
                 created_at_iso TEXT NOT NULL,
                 updated_at_iso TEXT NOT NULL
             )
@@ -124,7 +147,14 @@ def migrate_watchlist_tables(connection: sqlite3.Connection) -> None:
         if "category_id" in column_names:
             connection.execute(
                 """
-                INSERT INTO watchlist_items (id, ticker, theme_id, created_at_iso, updated_at_iso)
+                INSERT INTO watchlist_items (
+                    id,
+                    ticker,
+                    theme_id,
+                    group_id,
+                    created_at_iso,
+                    updated_at_iso
+                )
                 SELECT
                     legacy.id,
                     legacy.ticker,
@@ -136,6 +166,7 @@ def migrate_watchlist_tables(connection: sqlite3.Connection) -> None:
                            AND categories.name = watchlist_categories.name
                         WHERE watchlist_categories.id = legacy.category_id
                     ) AS theme_id,
+                    NULL AS group_id,
                     legacy.created_at_iso,
                     legacy.updated_at_iso
                 FROM watchlist_items_legacy AS legacy
@@ -144,8 +175,21 @@ def migrate_watchlist_tables(connection: sqlite3.Connection) -> None:
         else:
             connection.execute(
                 """
-                INSERT INTO watchlist_items (id, ticker, theme_id, created_at_iso, updated_at_iso)
-                SELECT id, ticker, theme_id, created_at_iso, updated_at_iso
+                INSERT INTO watchlist_items (
+                    id,
+                    ticker,
+                    theme_id,
+                    group_id,
+                    created_at_iso,
+                    updated_at_iso
+                )
+                SELECT
+                    id,
+                    ticker,
+                    theme_id,
+                    NULL AS group_id,
+                    created_at_iso,
+                    updated_at_iso
                 FROM watchlist_items_legacy
                 """
             )

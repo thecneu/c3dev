@@ -17,6 +17,7 @@ class TaxonomyRulesTests(unittest.TestCase):
                 asset_type=None,
                 strategy_bucket="core",
                 theme_name=None,
+                group_name=None,
             )
 
     def test_unclassified_requires_all_taxonomy_fields_empty(self) -> None:
@@ -26,6 +27,7 @@ class TaxonomyRulesTests(unittest.TestCase):
                 asset_type=None,
                 strategy_bucket="growth",
                 theme_name=None,
+                group_name=None,
             )
 
     def test_core_etf_requires_broad_or_tech_theme(self) -> None:
@@ -35,6 +37,7 @@ class TaxonomyRulesTests(unittest.TestCase):
                 asset_type="etf",
                 strategy_bucket="core",
                 theme_name=None,
+                group_name=None,
             )
 
         with self.assertRaises(ValueError):
@@ -43,6 +46,7 @@ class TaxonomyRulesTests(unittest.TestCase):
                 asset_type="etf",
                 strategy_bucket="core",
                 theme_name="semis",
+                group_name=None,
             )
 
         _validate_taxonomy_combination(
@@ -50,6 +54,7 @@ class TaxonomyRulesTests(unittest.TestCase):
             asset_type="etf",
             strategy_bucket="core",
             theme_name="broad",
+            group_name=None,
         )
 
     def test_growth_allows_empty_or_custom_theme(self) -> None:
@@ -58,12 +63,14 @@ class TaxonomyRulesTests(unittest.TestCase):
             asset_type="stock",
             strategy_bucket="growth",
             theme_name=None,
+            group_name=None,
         )
         _validate_taxonomy_combination(
             is_cash=False,
             asset_type="etf",
             strategy_bucket="growth",
             theme_name="crypto",
+            group_name=None,
         )
 
 
