@@ -22,6 +22,7 @@ import {
   type WatchlistItem,
   type WatchlistItemsData,
 } from '@/api/types'
+import { normalizeTickerList } from '@/helpers/tickers'
 import { queryKeys } from '@/lib/query-keys'
 
 export function useWatchlistItemsQuery(): UseQueryResult<WatchlistItemsData, Error> {
@@ -36,7 +37,7 @@ export function useWatchlistPricesQuery(
   items: WatchlistItem[],
 ): UseQueryResult<Record<string, PriceItem>, Error> {
   const normalizedTickers = useMemo(
-    () => normalizeTickers(items.map((item) => item.ticker)),
+    () => normalizeTickerList(items.map((item) => item.ticker)),
     [items],
   )
 
@@ -59,7 +60,7 @@ export function useCreateWatchlistItemMutation(): UseMutationResult<
   return useMutation<WatchlistItem, Error, CreateWatchlistItemPayload>({
     mutationFn: createWatchlistItem,
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist() })
+      invalidateWatchlist(queryClient)
     },
   })
 }
@@ -74,7 +75,7 @@ export function useUpdateWatchlistItemMutation(): UseMutationResult<
   return useMutation<WatchlistItem, Error, { itemId: number; payload: UpdateWatchlistItemPayload }>({
     mutationFn: async ({ itemId, payload }) => updateWatchlistItem(itemId, payload),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist() })
+      invalidateWatchlist(queryClient)
     },
   })
 }
@@ -87,11 +88,11 @@ export function useDeleteWatchlistItemMutation(): UseMutationResult<void, Error,
       await deleteWatchlistItem(itemId)
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist() })
+      invalidateWatchlist(queryClient)
     },
   })
 }
 
-function normalizeTickers(tickers: string[]): string[] {
-  return [...new Set(tickers.map((ticker) => ticker.trim().toUpperCase()).filter(Boolean))].sort()
+function invalidateWatchlist(queryClient: ReturnType<typeof useQueryClient>): void {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist() })
 }

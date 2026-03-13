@@ -19,6 +19,103 @@ This file is a running tutorial log that explains implementation decisions, not 
 
 ---
 
+### 2026-03-13 - React memoization policy and file-size thresholds aligned with current practice
+- Phase: 0.6
+- Summary: Updated repo standards so they match the intended engineering style instead of fighting it. The playbook now treats `useMemo`/`useCallback` as opt-in tools for real performance or dependency-boundary needs rather than default hygiene, and the frontend file-size policy now uses a practical target/review-threshold/hard-limit model instead of a flat 300-line hard stop. The Oxlint config keeps `react-perf`, but explicitly disables `react-perf/jsx-no-new-function-as-prop` so normal inline handlers do not create pressure to memoize by default.
+- Why this approach: The old policy text already preferred less memoization, but one lint rule still nudged the codebase toward extra `useCallback` wrappers and handler plumbing. That creates code that is noisier without being more correct. Keeping the rest of `react-perf` preserves useful performance checks while removing the one rule that conflicts with the intended style. Likewise, a flat 300-line hard limit was too rigid for cohesive production files and too arbitrary to be a good engineering rule. The new standards optimize for readability and maintainable boundaries rather than line-count theater.
+- Alternatives considered:
+- 1) Keep the current linter pressure and continue adding memoization where the tool demands it.
+- 2) Keep the 300-line hard limit and force more aggressive splitting everywhere.
+- 3) Remove `react-perf` entirely instead of narrowing the one conflicting rule.
+- 4) Drop file-size guidance entirely and rely only on reviewer judgment.
+- Tradeoffs:
+- 1) Narrowing one `react-perf` rule is more precise than removing the plugin, but it means lint behavior now depends a bit more on intentional repo policy instead of plugin defaults.
+- 2) A softer file-size policy is more realistic, but it requires discipline to notice when a file is conceptually too broad before it becomes a real problem.
+- 3) The new thresholds leave room for cohesive helper-heavy modules, so file size alone is no longer treated as a proxy for bad architecture.
+- Follow-ups:
+- 1) If a specific rerender issue appears, add targeted performance fixes where the problem is measured instead of reintroducing broad memoization rules.
+- 2) If the team wants automated guardrails later, add a small repo-specific file-size check that follows the new target/review/hard-limit model instead of a single arbitrary cap.
+
+### 2026-03-13 - Guardrails enforcement and backend repository decomposition
+- Phase: 0.6
+- Summary: Added an explicit repo guardrail command, `bun run check:size`, backed by `scripts/check-file-sizes.mjs`. It enforces the frontend production-file hard limit while intentionally excluding tests and design sandbox code. The remaining oversized backend repository modules were also decomposed into smaller concern-specific files with stable feature barrels preserved at `app.repositories.imports`, `app.repositories.portfolio`, and `app.repositories.taxonomy`.
+- Why this approach: A standard that is not enforced eventually drifts. The custom size check lets the repo enforce the policy it actually wants instead of relying on memory or reviewer fatigue. On the backend, splitting by concern while preserving feature entrypoints keeps imports stable and avoids another broad churn pass across the app and tests.
+- Alternatives considered:
+- 1) Keep file-size guidance as documentation only.
+- 2) Enforce a global line limit across all source files, including helpers, tests, and design sandbox code.
+- 3) Force all callers to import the new backend submodules directly instead of keeping small feature barrels.
+- Tradeoffs:
+- 1) The custom size check is repo-specific code to maintain, but it encodes the actual policy better than a generic lint rule would.
+- 2) Excluding design sandbox files and tests means the guardrail focuses on production surfaces rather than trying to police every file uniformly.
+- 3) Feature barrels keep imports stable and readable, but they add one thin layer of indirection inside the repository package.
+- Follow-ups:
+- 1) If backend module size starts drifting the same way, add a backend-specific review threshold with similar targeted scope rather than a blanket rule.
+- 2) Keep the design sandbox quarantined; if it ever becomes active product code, bring it under the same production-file guardrails instead of exempting it forever.
+
+### 2026-03-13 - Design sandbox explicitly exempted from production optimization rules
+- Phase: 0.6
+- Summary: Clarified that `src/components/design/*` is a sandbox/archive area for exploratory UI work and should be ignored for production optimization pressure. That includes file-size guardrails, memoization/style pressure, and general cleanup churn unless a design file is being promoted into active product UI.
+- Why this approach: The sandbox exists to hold visual experiments and thought sketches, not production-shaped architecture. Treating it like normal app code creates unnecessary cleanup work and distracts from the real product surfaces.
+- Alternatives considered:
+- 1) Keep the sandbox under the same standards as production code.
+- 2) Move the sandbox out of the repo entirely.
+- Tradeoffs:
+- 1) Exempting the sandbox means those files can remain messy by design, so they should not be cited as architecture examples.
+- 2) Keeping the sandbox in-repo preserves design history and context, but requires explicit policy so it does not pollute normal cleanup work.
+- Follow-ups:
+- 1) If a sandbox design is promoted into product code, refactor it to meet production standards as part of that promotion rather than beforehand.
+
+### 2026-03-13 - Architecture hardening for Phase 0.6 recommendation work
+- Phase: 0.6
+- Summary: Tightened repo trust and shared boundaries before recommendation work. Frontend now centralizes ticker normalization and portfolio snapshot derivation behind shared helpers/hooks, the Tagging route was reduced to orchestration with tab-specific content extracted into feature components, backend routes were split by feature, write-path Pydantic models now reject unknown fields, and quote fan-out is guarded with a hard request-size cap. The repo also now has one blessed verification path: `bun run test`, `bun run backend:test`, and `bun run check`.
+- Why this approach: Recommendation/ranking work will touch holdings, targets, taxonomy, and watchlist state at once, so the main risk was duplicated derivation and weak contract drift rather than lack of features. Centralizing the shared portfolio snapshot and ticker rules removes parallel logic paths in the frontend, while the backend router/repository split keeps new recommendation-adjacent endpoints from growing out of another monolith. Tightening contracts and verification commands makes failures loud and deterministic before Phase 0.6 adds more business logic.
+- Alternatives considered:
+- 1) Leave the current code structure in place and start recommendation work immediately.
+- 2) Do a larger rewrite into explicit backend services/repositories and broader frontend feature-package moves before any new product work.
+- 3) Fix only the docs/test-command drift and defer the rest of the cleanup until after the first recommendation slice lands.
+- Tradeoffs:
+- 1) The backend now has cleaner route and repository boundaries, but `app.repository` remains as a compatibility export layer so existing imports/tests keep working during the transition.
+- 2) Shared frontend derivation is more explicit, but it introduces one more abstraction layer (`usePortfolioSnapshot`) that future work needs to respect instead of re-deriving portfolio context ad hoc.
+- 3) Write-path validation is stricter now, which is correct for this app, but any caller sending ignored extra fields will fail fast instead of silently succeeding.
+- 4) Watchlist creation still validates via the quote provider at submit time; the refactor improved guardrails around price fan-out, not that product behavior.
+- Follow-ups:
+- 1) Move backend tests and internal callers off compatibility-only `app.repository` re-exports so the feature repositories become the primary import surface.
+- 2) Keep recommendation calculations in pure frontend/backend selector modules that consume the shared snapshot/contracts rather than rebuilding position/taxonomy joins locally.
+- 3) If watchlist/provider outages become painful, decouple watchlist creation from immediate quote validation in a later slice instead of weakening current contract checks now.
+
+### 2026-03-13 - Architecture hardening follow-through: direct feature imports and size-limit enforcement
+- Phase: 0.6
+- Summary: Finished the transition by removing the backend `app.repository` compatibility shim entirely and switching the app/tests to direct feature imports. On the frontend, split the remaining oversized production files into focused feature modules: holdings table shell/rows/helpers, watchlist card shell/rows/sort header, theme manager row/group item, watchlist theme table row/state helpers, taxonomy summary skeleton, and the portfolio hook’s retry/import mutation slices.
+- Why this approach: Transitional shims are useful during a refactor, but once the codebase is green they become a source of ambiguity about the “real” boundaries. Removing the shim makes the backend import graph honest again. On the frontend, enforcing the repo’s own 300-line production-file rule keeps future recommendation work from piling more logic into the already-busy holdings/tagging/workspace surfaces.
+- Alternatives considered:
+- 1) Keep `app.repository` indefinitely as a stable barrel for internal imports.
+- 2) Leave oversized files alone after the first architecture pass and only split them when new features force edits there.
+- 3) Collapse the new frontend sub-files into one or two broad “utils” modules instead of feature-local splits.
+- Tradeoffs:
+- 1) Direct feature imports are clearer, but they require future edits to respect module ownership instead of reaching for one catch-all backend import path.
+- 2) The frontend now has more colocated files, which is slightly more navigation overhead, but each file has a single reason to change.
+- 3) Some pure helper files are still sizable because they now own concentrated formatting/sorting logic, but the route/component/hook surfaces are materially smaller and easier to reason about.
+- Follow-ups:
+- 1) Keep new recommendation and explainability logic in the extracted selectors/helpers rather than moving logic back into route or table shell files.
+- 2) If the holdings formatting/sorting helper grows much further, split formatting and sort comparison concerns into separate files instead of adding another mixed-utility layer.
+
+### 2026-03-11 - Safe CSV reconcile preview and sortable holdings type column
+- Phase: 0.6
+- Summary: Extended CSV import preview so it now lists ticker targets that will become stale after the import while preserving those targets on confirm. The holdings table was also reordered to `Ticker / Type / Category / Qty`, and `Type` is now a sortable column backed by the existing ticker taxonomy asset type.
+- Why this approach: CSV remains the near-term source of truth for quantities, so the safest improvement is better reconcile visibility rather than adding manual quantity CRUD. Surfacing stale targets lets temporary sells or missing rows stay intentional without deleting the target metadata needed for future re-entry. Reordering the holdings columns brings identity/context fields forward and makes `Type` usable as a first-pass grouping aid without adding backend shape.
+- Alternatives considered:
+- 1) Add manual holdings quantity editing before broker sync.
+- 2) Automatically delete ticker targets when a holding disappears from the CSV.
+- 3) Keep `Type` implicit in category/taxonomy views instead of exposing it as a sortable holdings column.
+- Tradeoffs:
+- 1) Stale-target preview is owner/account aware but intentionally lightweight; it does not attempt a full row-by-row reconcile report.
+- 2) Preserved stale targets can accumulate over time, so the UI now favors visibility over automatic cleanup.
+- 3) `Type` sorting relies on existing taxonomy metadata in the holdings view, so untyped rows sort last rather than inventing inferred asset classifications.
+- Follow-ups:
+- 1) Add an explicit stale-target cleanup action later, but keep it manual.
+- 2) If import review needs more precision, extend preview into a fuller added/removed/changed diff.
+- 3) Broker sync can eventually replace CSV as the quantity source without changing the “preserve targets unless explicitly removed” rule.
+
 ### 2026-03-11 - Theme-owned group annotations for holdings and watchlist
 - Phase: 0.6
 - Summary: Added optional managed `group` metadata under existing themes, with backend persistence for ticker taxonomy and watchlist rows. The Tagging workspace now lets users add groups inline beneath themes, assign them to tickers/watchlist entries, and holdings/watchlist category cells render `Theme` with an optional muted second-line `Group`. Sorting by category now uses `theme -> group -> ticker`, with blank groups last.
@@ -905,3 +1002,23 @@ This file is a running tutorial log that explains implementation decisions, not 
 - 2) Repeated categories (for example `Cash` appearing in two cards) now also repeat delta labels, which is accurate but visually redundant.
 - Future migration notes:
 - 1) If we add sidebar collapse or compact modes, keep delta line as an optional visibility toggle rather than removing the calculation.
+
+### 2026-03-12 - Growth Themes subgroup rows now support inline rename/delete
+- Phase: 0.6
+- Summary: Added first-class subgroup rename/delete support in the Growth Themes manager and scoped lowercase subgroup rendering to that manager only.
+- What was built:
+- 1) Added backend theme-group lifecycle endpoints in `backend/app/main.py` and repository support in `backend/app/repository.py` for `PATCH /api/theme-groups/{id}` and `DELETE /api/theme-groups/{id}`.
+- 2) Group deletion now clears linked ticker/watchlist `group_id` values while keeping the parent theme assignment intact, preserving targets and taxonomy intent.
+- 3) Extended the taxonomy mutation layer in `src/api/taxonomy.ts`, `src/hooks/portfolio.ts`, and `src/hooks/use-tagging-workspace.ts` so group rename/delete shares the same cache invalidation path as theme changes.
+- 4) Refactored the Growth Themes manager into `src/components/tagging/theme-manager.tsx` and `src/components/tagging/theme-manager-row.tsx` so subgroup rows can switch between quiet view mode and inline edit mode without growing the main component further.
+- 5) Growth Themes subgroup labels now render lowercase in that table only; holdings/watchlist/category cells keep the title-cased formatter.
+- Why this approach: Rename is the correct operation once tickers or watchlist rows already point at a subgroup. It preserves identity, keeps the default table quiet, and makes delete explicit instead of easy to trigger by accident.
+- Alternatives considered:
+- 1) Treat subgroup rename as delete-and-recreate.
+- 2) Keep always-visible edit/delete controls in every subgroup row.
+- 3) Lowercase subgroup labels everywhere for consistency.
+- Tradeoffs:
+- 1) Group delete is still immediate once triggered in edit mode; there is no extra confirmation modal.
+- 2) Inline edit state is local to the manager and not shareable across tabs/routes, which is fine for this workflow.
+- Future migration notes:
+- 1) If theme taxonomy becomes more complex, move group lifecycle into a dedicated hook with optimistic updates instead of relying on query invalidation alone.

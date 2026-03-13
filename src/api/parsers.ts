@@ -10,6 +10,7 @@ import {
   type PortfolioTargetsData,
   type PortfolioViewData,
   type PriceItem,
+  type StaleTickerTargetPreviewItem,
   type TickerTargetItem,
   type TickerTargetsData,
   type TickerTaxonomyData,
@@ -67,10 +68,14 @@ export function parseImportPreviewResponse(raw: unknown): ImportPreviewResponse 
   }
 
   const sampleRows = readArray(record.sampleRows, 'preview.sampleRows').map(parseImportedHoldingRow)
+  const staleTickerTargets = readArray(record.staleTickerTargets, 'preview.staleTickerTargets').map(
+    parseStaleTickerTargetPreviewItem,
+  )
 
   return {
     summary,
     sampleRows,
+    staleTickerTargets,
   }
 }
 
@@ -226,5 +231,14 @@ function parseImportedHoldingRow(raw: unknown): BackendImportedHoldingRow {
     taxCash: readNumberOrNull(record.taxCash, 'sampleRow.taxCash'),
     tradCash: readNumberOrNull(record.tradCash, 'sampleRow.tradCash'),
     rothCash: readNumberOrNull(record.rothCash, 'sampleRow.rothCash'),
+  }
+}
+
+function parseStaleTickerTargetPreviewItem(raw: unknown): StaleTickerTargetPreviewItem {
+  const record = readRecord(raw, 'stale ticker target preview item')
+  return {
+    accountType: readAccountType(record.accountType),
+    ticker: readString(record.ticker, 'staleTickerTarget.ticker'),
+    targetPctOfAccount: readNumber(record.targetPctOfAccount, 'staleTickerTarget.targetPctOfAccount'),
   }
 }

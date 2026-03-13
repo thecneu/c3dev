@@ -12,7 +12,7 @@ StrategyBucket = Literal["core", "growth"]
 
 
 class ImportedHoldingRow(BaseModel):
-    model_config = ConfigDict(extra="ignore", str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     ticker: str = Field(min_length=1)
     taxShares: float | None = Field(default=None, ge=0, allow_inf_nan=False)
@@ -24,7 +24,7 @@ class ImportedHoldingRow(BaseModel):
 
 
 class ImportOwnerRequest(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     owner: OwnerName
     sourceFileName: str = Field(min_length=1)
@@ -49,9 +49,16 @@ class ImportPreviewSummaryResponse(BaseModel):
     accountBreakdown: list[ImportPreviewAccountBreakdownResponse]
 
 
+class StaleTickerTargetPreviewItemResponse(BaseModel):
+    accountType: AccountType
+    ticker: str
+    targetPctOfAccount: float = Field(ge=0, le=1, allow_inf_nan=False)
+
+
 class ImportPreviewResponse(BaseModel):
     summary: ImportPreviewSummaryResponse
     sampleRows: list[ImportedHoldingRow]
+    staleTickerTargets: list[StaleTickerTargetPreviewItemResponse]
 
 
 class PortfolioPositionResponse(BaseModel):
@@ -134,7 +141,7 @@ class TickerTargetsResponse(BaseModel):
 
 
 class UpdateTickerTaxonomyRequest(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     assetType: AssetType | None = None
     strategyBucket: StrategyBucket | None = None
@@ -143,39 +150,47 @@ class UpdateTickerTaxonomyRequest(BaseModel):
 
 
 class UpsertPortfolioTargetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     cashTargetPct: float = Field(ge=0, le=1, allow_inf_nan=False)
     coreTargetPct: float = Field(ge=0, le=1, allow_inf_nan=False)
     growthTargetPct: float = Field(ge=0, le=1, allow_inf_nan=False)
 
 
 class UpsertTickerTargetRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     targetPctOfAccount: float = Field(ge=0, le=1, allow_inf_nan=False)
 
 
 class UpsertTickerTargetItemRequest(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     ticker: str = Field(min_length=1)
     targetPctOfAccount: float = Field(ge=0, le=1, allow_inf_nan=False)
 
 
 class UpsertTickerTargetsBatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     targets: list[UpsertTickerTargetItemRequest] = Field(min_length=1)
 
 
 class ThemeUpsertRequest(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     name: str = Field(min_length=1)
 
 
 class CreateWatchlistItemRequest(BaseModel):
-    model_config = ConfigDict(str_strip_whitespace=True)
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     ticker: str = Field(min_length=1)
 
 
 class UpdateWatchlistItemRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     themeId: int | None = Field(default=None, ge=1)
     groupId: int | None = Field(default=None, ge=1)
 

@@ -42,7 +42,11 @@ describe('OwnerImportForm', () => {
 
     expect(screen.getByRole('button', { name: 'Confirm Import' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
-    expect(screen.getByText('Preview ready for Me. Confirm to replace holdings.')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Preview ready for Me. Confirm to replace holdings. Existing ticker targets are preserved.',
+      ),
+    ).toBeInTheDocument()
   })
 
   it('uses full-width layout for consistent tagging-page card width', () => {

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from app.db import get_connection, init_db, migrate_default_growth_bucket
 from app.models import UpdateTickerTaxonomyRequest
-from app.repository import ensure_taxonomy_seeds, save_ticker_taxonomy
+from app.repositories.taxonomy import ensure_taxonomy_seeds, save_ticker_taxonomy
 
 
 class GrowthBucketMigrationTests(unittest.TestCase):

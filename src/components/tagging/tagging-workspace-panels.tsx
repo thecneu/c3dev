@@ -8,7 +8,9 @@ import { WatchlistThemeTable } from '@/components/tagging/watchlist-theme-table'
 type TaggingWorkspacePanelsProps = {
   onCreateGroup: (themeId: number, name: string) => Promise<void>
   onCreateTheme: (name: string) => Promise<void>
+  onDeleteGroup: (groupId: number) => Promise<void>
   onDeleteTheme: (themeId: number) => Promise<void>
+  onRenameGroup: (groupId: number, name: string) => Promise<void>
   onRenameTheme: (themeId: number, name: string) => Promise<void>
   onSaveTickerTaxonomy: (
     ticker: string,
@@ -19,6 +21,8 @@ type TaggingWorkspacePanelsProps = {
     payload: UpdateWatchlistItemPayload,
   ) => Promise<void>
   pendingThemeAction: 'create' | 'rename' | 'delete' | null
+  pendingGroupAction: 'rename' | 'delete' | null
+  pendingGroupId: number | null
   pendingGroupThemeId: number | null
   pendingThemeId: number | null
   pendingTicker: string | null
@@ -32,10 +36,14 @@ type TaggingWorkspacePanelsProps = {
 export function TaggingWorkspacePanels({
   onCreateGroup,
   onCreateTheme,
+  onDeleteGroup,
   onDeleteTheme,
+  onRenameGroup,
   onRenameTheme,
   onSaveTickerTaxonomy,
   onSaveWatchlistItem,
+  pendingGroupAction,
+  pendingGroupId,
   pendingGroupThemeId,
   pendingThemeAction,
   pendingThemeId,
@@ -66,9 +74,13 @@ export function TaggingWorkspacePanels({
         groups={groups}
         onCreateGroup={onCreateGroup}
         onCreate={onCreateTheme}
+        onDeleteGroup={onDeleteGroup}
         onDelete={onDeleteTheme}
+        onRenameGroup={onRenameGroup}
         onRename={onRenameTheme}
         pendingAction={pendingThemeAction}
+        pendingGroupAction={pendingGroupAction}
+        pendingGroupId={pendingGroupId}
         pendingGroupThemeId={pendingGroupThemeId}
         pendingThemeId={pendingThemeId}
         themes={themes}

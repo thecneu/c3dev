@@ -15,14 +15,18 @@
     "format:check": "oxfmt --check .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "check:size": "node scripts/check-file-sizes.mjs",
+    "check": "bun lint && bun run check:size && bun run test && bun run backend:test",
     "backend:sync": "cd backend && uv sync --dev",
     "backend:dev": "cd backend && uv run uvicorn app.main:app --reload",
     "backend:lint": "cd backend && uv run ruff check .",
     "backend:format": "cd backend && uv run ruff format .",
+    "backend:test": "cd backend && uv run python -m unittest discover -s tests",
     "be:sync": "bun run backend:sync",
     "be:run": "bun run backend:dev",
     "be:lint": "bun run backend:lint",
-    "be:format": "bun run backend:format"
+    "be:format": "bun run backend:format",
+    "be:test": "bun run backend:test"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

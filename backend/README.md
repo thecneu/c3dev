@@ -38,6 +38,12 @@ uv run ruff check .
 uv run ruff format .
 ```
 
+## Test
+
+```bash
+uv run python -m unittest discover -s tests
+```
+
 ## Python Backend Standards
 
 - Use `uv` for dependency management and command execution.

@@ -98,6 +98,28 @@ describe('WatchlistCard', () => {
     expect(within(row as HTMLElement).getByText('$19.42')).toBeInTheDocument()
   })
 
+  it('does not delete a row when the subgroup text is clicked', async () => {
+    const user = userEvent.setup()
+    const onDelete = vi.fn().mockResolvedValue(undefined)
+
+    render(
+      <WatchlistCard
+        createErrorMessage={null}
+        deleteItemId={null}
+        isCreating={false}
+        isLoading={false}
+        items={ITEMS}
+        onCreate={vi.fn().mockResolvedValue(undefined)}
+        onDelete={onDelete}
+        pricesByTicker={PRICES}
+      />,
+    )
+
+    await user.click(screen.getByText('Launch'))
+
+    expect(onDelete).not.toHaveBeenCalled()
+  })
+
   it('toggles sort direction for ticker, category, and percent but not price', async () => {
     const user = userEvent.setup()
 

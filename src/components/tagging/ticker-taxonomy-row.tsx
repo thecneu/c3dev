@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { type ChangeEvent } from 'react'
 
 import { type UpdateTickerTaxonomyPayload } from '@/api/types'
-import { formatThemeDisplayName } from '@/lib/theme-label'
+import { formatGroupDisplayName, formatThemeDisplayName } from '@/lib/theme-label'
 import { type ThemeGroupOption, type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
 
 import { Button } from '@/components/ui/button'
@@ -77,7 +77,7 @@ export function TickerTaxonomyRow({
           onChange={handleAssetTypeSelect}
           value={draft.assetType ?? ''}
         >
-          <option value=''>Unclassified</option>
+          <option value=''></option>
           <option value='stock'>Stock</option>
           <option value='etf'>ETF</option>
         </select>
@@ -89,7 +89,7 @@ export function TickerTaxonomyRow({
           onChange={handleStrategyBucketSelect}
           value={draft.strategyBucket ?? ''}
         >
-          <option value=''>Unclassified</option>
+          <option value=''></option>
           <option value='core'>Core</option>
           <option value='growth'>Growth</option>
         </select>
@@ -101,7 +101,7 @@ export function TickerTaxonomyRow({
           onChange={handleThemeSelect}
           value={draft.themeId ?? ''}
         >
-          <option value=''>Unclassified</option>
+          <option value=''></option>
           {allowedThemes.map((theme) => (
             <option key={theme.id} value={theme.id}>
               {formatThemeDisplayName(theme.name)}
@@ -119,10 +119,10 @@ export function TickerTaxonomyRow({
             onChange={handleGroupSelect}
             value={draft.groupId ?? ''}
           >
-            <option value=''>Unclassified</option>
+            <option value=''></option>
             {allowedGroups.map((group) => (
               <option key={group.id} value={group.id}>
-                {formatThemeDisplayName(group.name)}
+                {formatGroupDisplayName(group.name)}
               </option>
             ))}
           </select>

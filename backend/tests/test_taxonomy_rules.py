@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from app.repository import _normalize_theme_name, _validate_taxonomy_combination
+from app.repositories.shared import _normalize_theme_name, _validate_taxonomy_combination
 
 
 class TaxonomyRulesTests(unittest.TestCase):

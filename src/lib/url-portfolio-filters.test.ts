@@ -61,6 +61,15 @@ describe('url portfolio filters', () => {
     })
   })
 
+  it('parses type sort token for holdings type sorting', () => {
+    expect(readPortfolioFilterQuery('?owners=me&accounts=tax&sort=type&direction=asc')).toEqual({
+      owners: ['me'],
+      accounts: ['tax'],
+      sidebarFilter: null,
+      sort: { key: 'type', direction: 'asc' },
+    })
+  })
+
   it('parses sidebar filter token when valid', () => {
     expect(readPortfolioFilterQuery('?owners=me&accounts=tax&sidebar=strategy%3Acore')).toEqual({
       owners: ['me'],
@@ -99,6 +108,17 @@ describe('url portfolio filters', () => {
         sort: { key: 'themeEtfPercent', direction: 'desc' },
       }),
     ).toBe('owners=me&accounts=tax&sort=context&direction=desc')
+  })
+
+  it('writes type sort token for holdings type sort key', () => {
+    expect(
+      writePortfolioFilterQuery({
+        owners: ['me'],
+        accounts: ['tax'],
+        sidebarFilter: null,
+        sort: { key: 'type', direction: 'asc' },
+      }),
+    ).toBe('owners=me&accounts=tax&sort=type&direction=asc')
   })
 
   it('writes sidebar filter token when set', () => {

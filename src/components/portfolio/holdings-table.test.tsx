@@ -85,8 +85,8 @@ const TAXONOMY_BY_TICKER: Record<string, TickerTaxonomyItem> = {
     isCash: false,
     assetType: 'stock',
     strategyBucket: 'growth',
-    themeId: 10,
-    themeName: 'hardware',
+    themeId: 11,
+    themeName: 'broad',
     groupId: null,
     groupName: null,
   },
@@ -132,6 +132,45 @@ describe('HoldingsTable', () => {
     })
   })
 
+  it('renders ticker, type, category, and quantity as the first four columns', () => {
+    renderHoldingsTable()
+
+    const headers = screen.getAllByRole('columnheader').map((header) => header.textContent?.trim() ?? '')
+    expect(headers.slice(0, 4)).toEqual(['Ticker', 'Type', 'Category', 'Qty'])
+  })
+
+  it('requests type sort when the type header is clicked', async () => {
+    const user = userEvent.setup()
+    const onSortChange = vi.fn()
+
+    renderHoldingsTable({
+      onSortChange,
+      sort: {
+        key: 'totalDollar',
+        direction: 'desc',
+      },
+    })
+
+    await user.click(screen.getByRole('button', { name: 'Sort by Type' }))
+
+    expect(onSortChange).toHaveBeenCalledWith({
+      key: 'type',
+      direction: 'asc',
+    })
+  })
+
+  it('sorts rows by type while keeping cash pinned first', () => {
+    renderHoldingsTable({
+      sort: {
+        key: 'type',
+        direction: 'asc',
+      },
+    })
+
+    const tickerCells = screen.getAllByRole('cell', { name: /AAPL|MSFT|CASH/ })
+    expect(tickerCells.map((cell) => cell.textContent)).toEqual(['CASH', 'MSFT', 'AAPL'])
+  })
+
   it('toggles sort direction for active sort header', async () => {
     const user = userEvent.setup()
     const onSortChange = vi.fn()
@@ -170,8 +209,8 @@ describe('HoldingsTable', () => {
 
     const aaplRow = screen.getByRole('row', { name: /AAPL/ })
     const cells = within(aaplRow).getAllByRole('cell')
-    expect(cells[5]?.textContent).toBe('$200.00')
-    expect(cells[7]?.textContent).toContain('(75.00%) -$10.00')
+    expect(cells[6]?.textContent).toBe('$200.00')
+    expect(cells[8]?.textContent).toContain('(75.00%) -$10.00')
   })
 
   it('places % Theme/ETF as the second-to-last column header', () => {

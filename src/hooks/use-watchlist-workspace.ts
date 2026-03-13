@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { type CreateWatchlistItemPayload } from '@/api/types'
+import { useFailedPriceRetryCoordinator } from '@/hooks/portfolio'
 import {
   useCreateWatchlistItemMutation,
   useDeleteWatchlistItemMutation,
@@ -15,6 +16,13 @@ export function useWatchlistWorkspace() {
   const createWatchlistItemMutation = useCreateWatchlistItemMutation()
   const deleteWatchlistItemMutation = useDeleteWatchlistItemMutation()
   const pricesQuery = useWatchlistPricesQuery(watchlistQuery.data?.items ?? [])
+  const tickers = (watchlistQuery.data?.items ?? []).map((item) => item.ticker)
+  const failedPriceRetry = useFailedPriceRetryCoordinator({
+    tickers,
+    prices: pricesQuery.data,
+    isBaseFetching: pricesQuery.isFetching,
+    baseDataUpdatedAt: pricesQuery.dataUpdatedAt,
+  })
 
   async function handleCreateWatchlistItem(payload: CreateWatchlistItemPayload): Promise<void> {
     await createWatchlistItemMutation.mutateAsync(payload)
@@ -35,6 +43,7 @@ export function useWatchlistWorkspace() {
     handleCreateWatchlistItem,
     handleDeleteWatchlistItem,
     pendingDeleteItemId,
+    pricesByTicker: failedPriceRetry.prices ?? pricesQuery.data ?? {},
     pricesQuery,
     watchlistQuery,
   }

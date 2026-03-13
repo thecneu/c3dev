@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.models import ImportedHoldingRow, ImportOwnerRequest
-from app.repository import PortfolioHolding, _build_positions
+from app.repositories.portfolio import PortfolioHolding, _build_positions
 from app.seed import save_owner_seed
 from app.ticker_symbol import normalize_ticker_symbol
 

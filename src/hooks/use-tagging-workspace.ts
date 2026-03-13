@@ -10,9 +10,11 @@ import {
 import {
   useCreateThemeGroupMutation,
   useCreateThemeMutation,
+  useDeleteThemeGroupMutation,
   useDeleteThemeMutation,
   useImportOwnerRowsMutation,
   usePreviewOwnerImportMutation,
+  useRenameThemeGroupMutation,
   useRenameThemeMutation,
   useTickerTaxonomyQuery,
   useUpdateTickerTaxonomyMutation,
@@ -31,6 +33,7 @@ type PendingPreviewState = {
 }
 
 type ThemeAction = 'create' | 'rename' | 'delete'
+type ThemeGroupAction = 'rename' | 'delete'
 
 export function useTaggingWorkspace() {
   const [lastWarnings, setLastWarnings] = useState<string[]>([])
@@ -39,6 +42,8 @@ export function useTaggingWorkspace() {
   const [pendingThemeId, setPendingThemeId] = useState<number | null>(null)
   const [pendingThemeAction, setPendingThemeAction] = useState<ThemeAction | null>(null)
   const [pendingGroupThemeId, setPendingGroupThemeId] = useState<number | null>(null)
+  const [pendingGroupId, setPendingGroupId] = useState<number | null>(null)
+  const [pendingGroupAction, setPendingGroupAction] = useState<ThemeGroupAction | null>(null)
   const [pendingWatchlistItemId, setPendingWatchlistItemId] = useState<number | null>(null)
 
   const previewMutation = usePreviewOwnerImportMutation()
@@ -49,7 +54,9 @@ export function useTaggingWorkspace() {
   const updateWatchlistItemMutation = useUpdateWatchlistItemMutation()
   const createThemeGroupMutation = useCreateThemeGroupMutation()
   const createThemeMutation = useCreateThemeMutation()
+  const renameThemeGroupMutation = useRenameThemeGroupMutation()
   const renameThemeMutation = useRenameThemeMutation()
+  const deleteThemeGroupMutation = useDeleteThemeGroupMutation()
   const deleteThemeMutation = useDeleteThemeMutation()
 
   async function handlePreview(owner: OwnerId, file: File): Promise<void> {
@@ -147,6 +154,17 @@ export function useTaggingWorkspace() {
     }
   }
 
+  async function handleRenameThemeGroup(groupId: number, name: string): Promise<void> {
+    setPendingGroupAction('rename')
+    setPendingGroupId(groupId)
+    try {
+      await renameThemeGroupMutation.mutateAsync({ groupId, name })
+    } finally {
+      setPendingGroupAction(null)
+      setPendingGroupId(null)
+    }
+  }
+
   async function handleDeleteTheme(themeId: number): Promise<void> {
     setPendingThemeAction('delete')
     setPendingThemeId(themeId)
@@ -158,10 +176,23 @@ export function useTaggingWorkspace() {
     }
   }
 
+  async function handleDeleteThemeGroup(groupId: number): Promise<void> {
+    setPendingGroupAction('delete')
+    setPendingGroupId(groupId)
+    try {
+      await deleteThemeGroupMutation.mutateAsync({ groupId })
+    } finally {
+      setPendingGroupAction(null)
+      setPendingGroupId(null)
+    }
+  }
+
   function resetThemeMutations(): void {
     createThemeGroupMutation.reset()
     createThemeMutation.reset()
+    renameThemeGroupMutation.reset()
     renameThemeMutation.reset()
+    deleteThemeGroupMutation.reset()
     deleteThemeMutation.reset()
   }
 
@@ -172,25 +203,31 @@ export function useTaggingWorkspace() {
   return {
     createThemeGroupMutation,
     createThemeMutation,
+    deleteThemeGroupMutation,
     deleteThemeMutation,
     handleCancelPreview,
     handleConfirmImport,
     handleCreateThemeGroup,
     handleCreateTheme,
+    handleDeleteThemeGroup,
     handleDeleteTheme,
     handlePreview,
+    handleRenameThemeGroup,
     handleRenameTheme,
     handleSaveTickerTaxonomy,
     handleSaveWatchlistItem,
     importMutation,
     lastWarnings,
     pendingPreview,
+    pendingGroupAction,
+    pendingGroupId,
     pendingGroupThemeId,
     pendingThemeAction,
     pendingThemeId,
     pendingTicker,
     pendingWatchlistItemId,
     previewMutation,
+    renameThemeGroupMutation,
     renameThemeMutation,
     resetThemeMutations,
     resetWatchlistItemMutation,

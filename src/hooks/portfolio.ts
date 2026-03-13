@@ -1,10 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-
 import { type UseMutationResult, type UseQueryResult, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
-  type ImportOwnerPayload,
-  type ImportPreviewResponse,
   type PortfolioSliceTarget,
   type PortfolioTargetsData,
   type PortfolioViewData,
@@ -17,7 +13,6 @@ import {
   type UpsertTickerTargetPayload,
   type UpsertTickerTargetsBatchPayload,
 } from '@/api/types'
-import { importOwnerRows, previewOwnerImport } from '@/api/import'
 import { fetchPortfolioView, fetchPrices } from '@/api/portfolio'
 import { fetchPortfolioTargets, upsertPortfolioTarget } from '@/api/targets'
 import {
@@ -29,18 +24,23 @@ import {
   createTheme,
   createThemeGroup,
   deleteTheme,
+  deleteThemeGroup,
   fetchTickerTaxonomy,
   renameTheme,
+  renameThemeGroup,
   updateTickerTaxonomy,
 } from '@/api/taxonomy'
 import {
-  FAST_RETRY_DELAYS_MS,
-  collectFailedSymbols,
-  getFastRetryDelayMs,
-  mergePriceMaps,
-} from '@/lib/failed-price-retry'
+  invalidateOwnerTickerTargets,
+  invalidatePortfolioTargets,
+  invalidateTickerTaxonomy,
+  invalidateTickerTaxonomyAndWatchlist,
+} from '@/hooks/portfolio-query-invalidation'
+export { useImportOwnerRowsMutation, usePreviewOwnerImportMutation } from '@/hooks/portfolio-import-mutations'
+export { useFailedPriceRetryCoordinator } from '@/hooks/use-failed-price-retry-coordinator'
 import { type AccountType, type OwnerId } from '@/lib/model'
 import { queryKeys } from '@/lib/query-keys'
+import { normalizeTickerList } from '@/helpers/tickers'
 
 export function usePortfolioViewQuery(): UseQueryResult<PortfolioViewData, Error> {
   return useQuery<PortfolioViewData, Error>({
@@ -79,193 +79,13 @@ export function useTickerTargetsQuery(
 export function usePortfolioPricesQuery(
   tickers: string[],
 ): UseQueryResult<Record<string, PriceItem>, Error> {
-  const normalizedTickers = normalizeTickers(tickers)
+  const normalizedTickers = normalizeTickerList(tickers)
   return useQuery<Record<string, PriceItem>, Error>({
     queryKey: queryKeys.prices(normalizedTickers),
     queryFn: () => fetchPrices(normalizedTickers),
     enabled: normalizedTickers.length > 0,
     staleTime: 600_000,
     refetchInterval: 600_000,
-  })
-}
-
-type FailedPriceRetryCoordinatorParams = {
-  tickers: string[]
-  prices: Record<string, PriceItem> | undefined
-  isBaseFetching: boolean
-  baseDataUpdatedAt: number
-}
-
-type FailedPriceRetryCoordinatorState = {
-  prices: Record<string, PriceItem> | undefined
-  failedSymbols: string[]
-  failedCount: number
-  isRetrying: boolean
-  retriesCompleted: number
-  maxRetries: number
-  nextRetryDelayMs: number | null
-  isCapped: boolean
-  retryFailedNow: () => Promise<void>
-}
-
-export function useFailedPriceRetryCoordinator({
-  tickers,
-  prices,
-  isBaseFetching,
-  baseDataUpdatedAt,
-}: FailedPriceRetryCoordinatorParams): FailedPriceRetryCoordinatorState {
-  const normalizedTickers = useMemo(() => normalizeTickers(tickers), [tickers])
-  const tickersSignature = normalizedTickers.join(',')
-
-  const [retryOverrides, setRetryOverrides] = useState<Record<string, PriceItem>>({})
-  const [isRetrying, setIsRetrying] = useState(false)
-  const [retriesCompleted, setRetriesCompleted] = useState(0)
-  const [nextRetryDelayMs, setNextRetryDelayMs] = useState<number | null>(null)
-  const [isCapped, setIsCapped] = useState(false)
-
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  const clearRetryTimer = useCallback(() => {
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current)
-      timerRef.current = null
-    }
-  }, [])
-
-  const effectivePrices = useMemo(() => {
-    const merged = mergePriceMaps(prices, retryOverrides)
-    if (Object.keys(merged).length === 0) {
-      return undefined
-    }
-    return merged
-  }, [prices, retryOverrides])
-
-  const failedSymbols = useMemo(
-    () => collectFailedSymbols(normalizedTickers, effectivePrices),
-    [normalizedTickers, effectivePrices],
-  )
-
-  const runFailedRetry = useCallback(async (symbols: string[]): Promise<void> => {
-    if (symbols.length === 0) {
-      return
-    }
-
-    setIsRetrying(true)
-    setNextRetryDelayMs(null)
-    try {
-      const refreshed = await fetchPrices(symbols)
-      setRetryOverrides((current) => mergePriceMaps(current, refreshed))
-    } catch {
-      // Keep current failed symbols and continue backoff flow on transient errors.
-    } finally {
-      setIsRetrying(false)
-      setRetriesCompleted((current) => current + 1)
-    }
-  }, [])
-
-  const retryFailedNow = useCallback(async (): Promise<void> => {
-    if (failedSymbols.length === 0 || isRetrying) {
-      return
-    }
-
-    clearRetryTimer()
-    setIsCapped(false)
-    setRetriesCompleted(0)
-    await runFailedRetry(failedSymbols)
-  }, [clearRetryTimer, failedSymbols, isRetrying, runFailedRetry])
-
-  useEffect(() => {
-    clearRetryTimer()
-    setRetryOverrides({})
-    setIsRetrying(false)
-    setRetriesCompleted(0)
-    setNextRetryDelayMs(null)
-    setIsCapped(false)
-  }, [baseDataUpdatedAt, clearRetryTimer, tickersSignature])
-
-  useEffect(() => {
-    if (failedSymbols.length === 0) {
-      clearRetryTimer()
-      setRetriesCompleted(0)
-      setNextRetryDelayMs(null)
-      setIsCapped(false)
-      return
-    }
-
-    if (isBaseFetching || isRetrying || isCapped) {
-      clearRetryTimer()
-      setNextRetryDelayMs(null)
-      return
-    }
-
-    if (timerRef.current !== null) {
-      return
-    }
-
-    const delay = getFastRetryDelayMs(retriesCompleted)
-    if (delay === null) {
-      setIsCapped(true)
-      setNextRetryDelayMs(null)
-      return
-    }
-
-    setNextRetryDelayMs(delay)
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null
-      void runFailedRetry(failedSymbols)
-    }, delay)
-  }, [
-    clearRetryTimer,
-    failedSymbols,
-    isBaseFetching,
-    isCapped,
-    isRetrying,
-    retriesCompleted,
-    runFailedRetry,
-  ])
-
-  useEffect(() => {
-    return () => {
-      clearRetryTimer()
-    }
-  }, [clearRetryTimer])
-
-  return {
-    prices: effectivePrices,
-    failedSymbols,
-    failedCount: failedSymbols.length,
-    isRetrying,
-    retriesCompleted,
-    maxRetries: FAST_RETRY_DELAYS_MS.length,
-    nextRetryDelayMs,
-    isCapped,
-    retryFailedNow,
-  }
-}
-
-export function usePreviewOwnerImportMutation(): UseMutationResult<
-  ImportPreviewResponse,
-  Error,
-  ImportOwnerPayload
-> {
-  return useMutation<ImportPreviewResponse, Error, ImportOwnerPayload>({
-    mutationFn: previewOwnerImport,
-  })
-}
-
-export function useImportOwnerRowsMutation(): UseMutationResult<
-  PortfolioViewData,
-  Error,
-  ImportOwnerPayload
-> {
-  const queryClient = useQueryClient()
-
-  return useMutation<PortfolioViewData, Error, ImportOwnerPayload>({
-    mutationFn: importOwnerRows,
-    onSuccess: (nextView) => {
-      queryClient.setQueryData(queryKeys.portfolioView(), nextView)
-      void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
-    },
   })
 }
 
@@ -281,7 +101,7 @@ export function useUpdateTickerTaxonomyMutation(): UseMutationResult<
       await updateTickerTaxonomy(ticker, payload)
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
+      invalidateTickerTaxonomy(queryClient)
     },
   })
 }
@@ -294,8 +114,7 @@ export function useCreateThemeMutation(): UseMutationResult<void, Error, { name:
       await createTheme(name)
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist() })
+      invalidateTickerTaxonomyAndWatchlist(queryClient)
     },
   })
 }
@@ -312,8 +131,24 @@ export function useCreateThemeGroupMutation(): UseMutationResult<
       await createThemeGroup(themeId, name)
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist() })
+      invalidateTickerTaxonomyAndWatchlist(queryClient)
+    },
+  })
+}
+
+export function useRenameThemeGroupMutation(): UseMutationResult<
+  void,
+  Error,
+  { groupId: number; name: string }
+> {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, Error, { groupId: number; name: string }>({
+    mutationFn: async ({ groupId, name }) => {
+      await renameThemeGroup(groupId, name)
+    },
+    onSuccess: () => {
+      invalidateTickerTaxonomyAndWatchlist(queryClient)
     },
   })
 }
@@ -330,8 +165,20 @@ export function useRenameThemeMutation(): UseMutationResult<
       await renameTheme(themeId, name)
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist() })
+      invalidateTickerTaxonomyAndWatchlist(queryClient)
+    },
+  })
+}
+
+export function useDeleteThemeGroupMutation(): UseMutationResult<void, Error, { groupId: number }> {
+  const queryClient = useQueryClient()
+
+  return useMutation<void, Error, { groupId: number }>({
+    mutationFn: async ({ groupId }) => {
+      await deleteThemeGroup(groupId)
+    },
+    onSuccess: () => {
+      invalidateTickerTaxonomyAndWatchlist(queryClient)
     },
   })
 }
@@ -344,8 +191,7 @@ export function useDeleteThemeMutation(): UseMutationResult<void, Error, { theme
       await deleteTheme(themeId)
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
-      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist() })
+      invalidateTickerTaxonomyAndWatchlist(queryClient)
     },
   })
 }
@@ -374,7 +220,7 @@ export function useUpsertPortfolioTargetMutation(): UseMutationResult<
       return upsertPortfolioTarget(owner, accountType, payload)
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.portfolioTargets() })
+      invalidatePortfolioTargets(queryClient)
     },
   })
 }
@@ -405,9 +251,7 @@ export function useUpsertTickerTargetMutation(): UseMutationResult<
       return upsertTickerTarget(owner, accountType, ticker, payload)
     },
     onSuccess: (_, variables) => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.tickerTargets(variables.owner),
-      })
+      invalidateOwnerTickerTargets(queryClient, variables.owner)
     },
   })
 }
@@ -436,13 +280,7 @@ export function useUpsertTickerTargetsBatchMutation(): UseMutationResult<
       return upsertTickerTargetsBatch(owner, accountType, payload)
     },
     onSuccess: (_, variables) => {
-      void queryClient.invalidateQueries({
-        queryKey: queryKeys.tickerTargets(variables.owner),
-      })
+      invalidateOwnerTickerTargets(queryClient, variables.owner)
     },
   })
-}
-
-function normalizeTickers(tickers: string[]): string[] {
-  return [...new Set(tickers.map((ticker) => ticker.trim().toUpperCase()).filter(Boolean))].sort()
 }

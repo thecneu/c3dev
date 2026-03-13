@@ -55,8 +55,8 @@ export function PortfolioTargetsEditor({
             aria-checked={selectedOwner === 'me'}
             className={
               selectedOwner === 'me'
-                ? 'bg-background border-border h-8 w-full rounded-md border px-3 text-sm font-medium'
-                : 'text-muted-foreground h-8 w-full rounded-md px-3 text-sm'
+                ? 'bg-background border-border h-8 w-full cursor-pointer rounded-md border px-3 text-sm font-medium'
+                : 'text-muted-foreground h-8 w-full cursor-pointer rounded-md px-3 text-sm'
             }
             onClick={handleSelectMe}
             role="radio"
@@ -68,8 +68,8 @@ export function PortfolioTargetsEditor({
             aria-checked={selectedOwner === 'wife'}
             className={
               selectedOwner === 'wife'
-                ? 'bg-background border-border h-8 w-full rounded-md border px-3 text-sm font-medium'
-                : 'text-muted-foreground h-8 w-full rounded-md px-3 text-sm'
+                ? 'bg-background border-border h-8 w-full cursor-pointer rounded-md border px-3 text-sm font-medium'
+                : 'text-muted-foreground h-8 w-full cursor-pointer rounded-md px-3 text-sm'
             }
             onClick={handleSelectWife}
             role="radio"

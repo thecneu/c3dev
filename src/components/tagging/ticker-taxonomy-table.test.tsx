@@ -212,6 +212,12 @@ describe('TickerTaxonomyTable', () => {
     expect(screen.getAllByRole('option', { name: 'Drone / Defense' }).length).toBeGreaterThan(0)
   })
 
+  it('renders blank labels for empty dropdown options', () => {
+    renderTable()
+
+    expect(screen.queryByRole('option', { name: 'Unclassified' })).not.toBeInTheDocument()
+  })
+
   it('shows a group select only when the chosen theme has groups and clears invalid group drafts', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn().mockResolvedValue(undefined)

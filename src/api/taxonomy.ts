@@ -43,6 +43,15 @@ export async function createThemeGroup(themeId: number, name: string): Promise<T
   )
 }
 
+export async function renameThemeGroup(groupId: number, name: string): Promise<ThemeGroupOption> {
+  return parseThemeGroupOption(
+    await fetchJson(`/api/theme-groups/${groupId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }),
+  )
+}
+
 export async function renameTheme(themeId: number, name: string): Promise<ThemeOption> {
   return parseThemeOption(
     await fetchJson(`/api/themes/${themeId}`, {
@@ -54,6 +63,12 @@ export async function renameTheme(themeId: number, name: string): Promise<ThemeO
 
 export async function deleteTheme(themeId: number): Promise<void> {
   await fetchJson(`/api/themes/${themeId}`, {
+    method: 'DELETE',
+  })
+}
+
+export async function deleteThemeGroup(groupId: number): Promise<void> {
+  await fetchJson(`/api/theme-groups/${groupId}`, {
     method: 'DELETE',
   })
 }

@@ -7,9 +7,9 @@ from unittest.mock import patch
 
 from app.db import get_connection, init_db
 from app.models import ImportedHoldingRow, ImportOwnerRequest, UpsertTickerTargetItemRequest
-from app.repository import (
+from app.repositories.imports import save_owner_import
+from app.repositories.portfolio import (
     fetch_ticker_targets,
-    save_owner_import,
     upsert_ticker_target,
     upsert_ticker_targets_batch,
 )

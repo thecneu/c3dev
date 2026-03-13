@@ -149,7 +149,7 @@ export function MultiSelectDropdown({
                   <button
                     key={option.id}
                     className={cn(
-                      'flex items-center justify-between rounded-md border px-2 py-1.5 text-left text-xs',
+                      'flex cursor-pointer items-center justify-between rounded-md border px-2 py-1.5 text-left text-xs',
                       isSelected
                         ? 'border-border bg-muted text-foreground'
                         : 'border-border bg-background text-muted-foreground hover:bg-muted',

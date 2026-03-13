@@ -75,6 +75,7 @@ export function OwnerImportForm({
       {hasPreview ? (
         <p className='text-sm text-muted-foreground'>
           Preview ready for {previewOwner === 'wife' ? 'Wife' : 'Me'}. Confirm to replace holdings.
+          {' '}Existing ticker targets are preserved.
         </p>
       ) : null}
       <label className='grid gap-1 text-sm'>
@@ -111,7 +112,7 @@ export function OwnerImportForm({
             disabled={isConfirming}
             type='button'
             onClick={handleConfirm}
-            className='w-fit rounded border border-input bg-secondary px-3 py-1.5 text-sm'
+            className='w-fit cursor-pointer rounded border border-input bg-secondary px-3 py-1.5 text-sm disabled:cursor-not-allowed'
           >
             {isConfirming ? 'Importing...' : 'Confirm Import'}
           </button>
@@ -119,7 +120,7 @@ export function OwnerImportForm({
             disabled={isConfirming}
             type='button'
             onClick={onCancelPreview}
-            className='w-fit rounded border border-input bg-background px-3 py-1.5 text-sm'
+            className='w-fit cursor-pointer rounded border border-input bg-background px-3 py-1.5 text-sm disabled:cursor-not-allowed'
           >
             Cancel
           </button>
@@ -128,7 +129,7 @@ export function OwnerImportForm({
         <button
           disabled={isPreviewing}
           type='submit'
-          className='w-fit rounded border border-input bg-secondary px-3 py-1.5 text-sm'
+          className='w-fit cursor-pointer rounded border border-input bg-secondary px-3 py-1.5 text-sm disabled:cursor-not-allowed'
         >
           {isPreviewing ? 'Previewing...' : 'Preview CSV'}
         </button>

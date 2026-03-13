@@ -55,9 +55,16 @@ export type ImportPreviewSummary = {
   accountBreakdown: ImportPreviewAccountBreakdown[]
 }
 
+export type StaleTickerTargetPreviewItem = {
+  accountType: 'tax' | 'trad' | 'roth'
+  ticker: string
+  targetPctOfAccount: number
+}
+
 export type ImportPreviewResponse = {
   summary: ImportPreviewSummary
   sampleRows: BackendImportedHoldingRow[]
+  staleTickerTargets: StaleTickerTargetPreviewItem[]
 }
 
 export type TickerTaxonomyData = {

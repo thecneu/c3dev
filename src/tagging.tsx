@@ -1,18 +1,20 @@
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { ImportPreview } from '@/components/import/import-preview'
-import { TaggingWorkspacePanels } from '@/components/tagging/tagging-workspace-panels'
-import { PortfolioTargetsEditor } from '@/components/tagging/portfolio-targets-editor'
-import { TickerTargetsEditor } from '@/components/tagging/ticker-targets-editor'
-import { OwnerImportForm } from '@/components/import/owner-import-form'
-import { QueryError } from '@/components/query-error'
+import { TaggingTargetsTabContent } from '@/components/tagging/tagging-targets-tab-content'
+import { TaggingWorkspaceTabContent } from '@/components/tagging/tagging-workspace-tab-content'
 import { Button } from '@/components/ui/button'
 import { usePortfolioTargetsWorkspace } from '@/hooks/use-portfolio-targets-workspace'
 import { useTaggingWorkspace } from '@/hooks/use-tagging-workspace'
+import { type ThemeGroupOption, type ThemeOption, type TickerTaxonomyItem } from '@/lib/taxonomy'
+import { type WatchlistItem } from '@/api/types'
 import { type AccountType } from '@/lib/model'
 
 type TaggingTabId = 'targets' | 'workspace'
+const EMPTY_GROUPS: ThemeGroupOption[] = []
+const EMPTY_THEMES: ThemeOption[] = []
+const EMPTY_TICKER_ROWS: TickerTaxonomyItem[] = []
+const EMPTY_WATCHLIST_ITEMS: WatchlistItem[] = []
 
 export function TaggingPage() {
   const [activeTab, setActiveTab] = useState<TaggingTabId>('targets')
@@ -20,25 +22,31 @@ export function TaggingPage() {
   const {
     createThemeGroupMutation,
     createThemeMutation,
+    deleteThemeGroupMutation,
     deleteThemeMutation,
     handleCancelPreview,
     handleConfirmImport,
     handleCreateThemeGroup,
     handleCreateTheme,
+    handleDeleteThemeGroup,
     handleDeleteTheme,
     handlePreview,
+    handleRenameThemeGroup,
     handleRenameTheme,
     handleSaveTickerTaxonomy,
     handleSaveWatchlistItem,
     importMutation,
     lastWarnings,
     pendingPreview,
+    pendingGroupAction,
+    pendingGroupId,
     pendingGroupThemeId,
     pendingThemeAction,
     pendingThemeId,
     pendingTicker,
     pendingWatchlistItemId,
     previewMutation,
+    renameThemeGroupMutation,
     renameThemeMutation,
     resetThemeMutations,
     resetWatchlistItemMutation,
@@ -70,7 +78,9 @@ export function TaggingPage() {
   const themeMutationError =
     createThemeMutation.error ??
     createThemeGroupMutation.error ??
+    renameThemeGroupMutation.error ??
     renameThemeMutation.error ??
+    deleteThemeGroupMutation.error ??
     deleteThemeMutation.error ??
     null
   const watchlistMutationError = updateWatchlistItemMutation.error ?? null
@@ -174,220 +184,79 @@ export function TaggingPage() {
       </section>
 
       {isTargetsTab ? (
-        <>
-          {snapshotError ? (
-            <QueryError
-              title="Failed to load target snapshot"
-              message={snapshotError.message}
-              onRetry={handleTargetSnapshotRetry}
-            />
-          ) : null}
-
-          {portfolioTargetsQuery.error ? (
-            <QueryError
-              title="Failed to load targets"
-              message={portfolioTargetsQuery.error.message}
-              onRetry={handlePortfolioTargetsRetry}
-            />
-          ) : null}
-
-          {upsertPortfolioTargetMutation.error ? (
-            <QueryError
-              title="Failed to save targets"
-              message={upsertPortfolioTargetMutation.error.message}
-              onRetry={handleTargetSaveRetry}
-            />
-          ) : null}
-
-          {tickerTargetsQuery.error ? (
-            <QueryError
-              title="Failed to load ticker targets"
-              message={tickerTargetsQuery.error.message}
-              onRetry={handleTickerTargetsRetry}
-            />
-          ) : null}
-
-          {upsertTickerTargetMutation.error || upsertTickerTargetsBatchMutation.error ? (
-            <QueryError
-              title="Failed to save ticker targets"
-              message={
-                upsertTickerTargetMutation.error?.message ??
-                upsertTickerTargetsBatchMutation.error?.message ??
-                'Ticker target update failed.'
-              }
-              onRetry={handleTickerTargetSaveRetry}
-            />
-          ) : null}
-
-          {!isLoadingSnapshot && !snapshotError && !portfolioTargetsQuery.isLoading && !portfolioTargetsQuery.error ? (
-            <PortfolioTargetsEditor
-              accountSections={accountSections}
-              onOwnerChange={setSelectedOwner}
-              onSaveForAccount={saveTargetForAccount}
-              saveError={null}
-              selectedOwner={selectedOwner}
-              savingAccountType={savingAccountType}
-            />
-          ) : null}
-
-          {!isLoadingSnapshot &&
-          !snapshotError &&
-          !tickerTargetsQuery.isLoading &&
-          !tickerTargetsQuery.error ? (
-            <TickerTargetsEditor
-              accountSections={tickerTargetSections}
-              batchSaveError={upsertTickerTargetsBatchMutation.error?.message ?? null}
-              onSaveGroup={saveTickerTargetGroup}
-              onSaveRow={handleSaveTickerTargetRow}
-              saveError={upsertTickerTargetMutation.error?.message ?? null}
-              selectedOwner={selectedOwner}
-            />
-          ) : null}
-
-          {isLoadingSnapshot || portfolioTargetsQuery.isLoading || tickerTargetsQuery.isLoading ? (
-            <TargetsEditorSkeleton />
-          ) : null}
-        </>
+        <TaggingTargetsTabContent
+          accountSections={accountSections}
+          isLoadingSnapshot={
+            isLoadingSnapshot || portfolioTargetsQuery.isLoading || tickerTargetsQuery.isLoading
+          }
+          onOwnerChange={setSelectedOwner}
+          onRetryPortfolioTargets={handlePortfolioTargetsRetry}
+          onRetrySnapshot={handleTargetSnapshotRetry}
+          onRetryTargetSave={handleTargetSaveRetry}
+          onRetryTickerTargetLoad={handleTickerTargetsRetry}
+          onRetryTickerTargetSave={handleTickerTargetSaveRetry}
+          onSaveForAccount={saveTargetForAccount}
+          onSaveGroup={saveTickerTargetGroup}
+          onSaveRow={handleSaveTickerTargetRow}
+          portfolioTargetsErrorMessage={portfolioTargetsQuery.error?.message ?? null}
+          saveTargetsErrorMessage={upsertPortfolioTargetMutation.error?.message ?? null}
+          savingAccountType={savingAccountType}
+          selectedOwner={selectedOwner}
+          snapshotErrorMessage={snapshotError?.message ?? null}
+          tickerTargetSections={tickerTargetSections}
+          tickerTargetsErrorMessage={tickerTargetsQuery.error?.message ?? null}
+          tickerTargetsSaveErrorMessage={
+            upsertTickerTargetMutation.error?.message ??
+            upsertTickerTargetsBatchMutation.error?.message ??
+            null
+          }
+        />
       ) : (
-        <>
-          {tickerTaxonomyQuery.error ? (
-            <QueryError
-              title="Failed to load ticker taxonomy"
-              message={tickerTaxonomyQuery.error.message}
-              onRetry={handleTickerTaxonomyRetry}
-            />
-          ) : null}
-
-          {updateTickerTaxonomyMutation.error ? (
-            <QueryError
-              title="Failed to save ticker taxonomy"
-              message={updateTickerTaxonomyMutation.error.message}
-              onRetry={handleTickerTaxonomyMutationRetry}
-            />
-          ) : null}
-
-          {themeMutationError ? (
-            <QueryError
-              title="Theme update failed"
-              message={themeMutationError.message}
-              onRetry={resetThemeMutations}
-            />
-          ) : null}
-
-          {watchlistQuery.error ? (
-            <QueryError
-              title="Failed to load watchlist"
-              message={watchlistQuery.error.message}
-              onRetry={handleWatchlistRetry}
-            />
-          ) : null}
-
-          {watchlistMutationError ? (
-            <QueryError
-              title="Watchlist update failed"
-              message={watchlistMutationError.message}
-              onRetry={handleWatchlistMutationRetry}
-            />
-          ) : null}
-
-          {tickerTaxonomyQuery.isLoading ? <TickerTaxonomySkeleton /> : null}
-
-          {tickerTaxonomyQuery.data && watchlistQuery.data ? (
-            <TaggingWorkspacePanels
-              groups={tickerTaxonomyQuery.data.groups}
-              onCreateGroup={handleCreateThemeGroup}
-              onCreateTheme={handleCreateTheme}
-              onDeleteTheme={handleDeleteTheme}
-              onRenameTheme={handleRenameTheme}
-              onSaveTickerTaxonomy={handleSaveTickerTaxonomy}
-              onSaveWatchlistItem={handleSaveWatchlistItem}
-              pendingGroupThemeId={pendingGroupThemeId}
-              pendingThemeAction={pendingThemeAction}
-              pendingThemeId={pendingThemeId}
-              pendingTicker={pendingTicker}
-              pendingWatchlistItemId={pendingWatchlistItemId}
-              themes={tickerTaxonomyQuery.data.themes}
-              tickerRows={tickerTaxonomyQuery.data.tickers}
-              watchlistItems={watchlistQuery.data.items}
-            />
-          ) : null}
-
-          <OwnerImportForm
-            hasPreview={pendingPreview !== null}
-            isConfirming={importMutation.isPending}
-            isPreviewing={previewMutation.isPending}
-            onCancelPreview={handleCancelPreview}
-            onConfirmImport={handleConfirmImport}
-            onPreview={handlePreview}
-            previewOwner={pendingPreview?.payload.owner ?? null}
-          />
-
-          {previewMutation.error ? (
-            <QueryError
-              title="Preview failed"
-              message={previewMutation.error.message}
-              onRetry={handlePreviewRetry}
-            />
-          ) : null}
-
-          {importMutation.error ? (
-            <QueryError
-              title="Import failed"
-              message={importMutation.error.message}
-              onRetry={handleImportRetry}
-            />
-          ) : null}
-
-          {pendingPreview ? (
-            <ImportPreview preview={pendingPreview.preview} warnings={pendingPreview.rowWarnings} />
-          ) : null}
-
-          {pendingPreview === null && lastWarnings.length > 0 ? (
-            <ImportWarnings warnings={lastWarnings} />
-          ) : null}
-        </>
+        <TaggingWorkspaceTabContent
+          groups={tickerTaxonomyQuery.data?.groups ?? EMPTY_GROUPS}
+          hasWorkspaceData={tickerTaxonomyQuery.data !== undefined && watchlistQuery.data !== undefined}
+          importErrorMessage={importMutation.error?.message ?? null}
+          isConfirmingImport={importMutation.isPending}
+          isLoadingTickerTaxonomy={tickerTaxonomyQuery.isLoading}
+          isPreviewingImport={previewMutation.isPending}
+          lastWarnings={lastWarnings}
+          onCancelPreview={handleCancelPreview}
+          onConfirmImport={handleConfirmImport}
+          onCreateGroup={handleCreateThemeGroup}
+          onCreateTheme={handleCreateTheme}
+          onDeleteGroup={handleDeleteThemeGroup}
+          onDeleteTheme={handleDeleteTheme}
+          onPreview={handlePreview}
+          onRenameGroup={handleRenameThemeGroup}
+          onRenameTheme={handleRenameTheme}
+          onRetryImport={handleImportRetry}
+          onRetryPreview={handlePreviewRetry}
+          onRetryTickerTaxonomy={handleTickerTaxonomyRetry}
+          onRetryTickerTaxonomySave={handleTickerTaxonomyMutationRetry}
+          onRetryWatchlist={handleWatchlistRetry}
+          onRetryWatchlistSave={handleWatchlistMutationRetry}
+          onSaveTickerTaxonomy={handleSaveTickerTaxonomy}
+          onSaveWatchlistItem={handleSaveWatchlistItem}
+          pendingGroupAction={pendingGroupAction}
+          pendingGroupId={pendingGroupId}
+          pendingGroupThemeId={pendingGroupThemeId}
+          pendingPreview={pendingPreview}
+          pendingThemeAction={pendingThemeAction}
+          pendingThemeId={pendingThemeId}
+          pendingTicker={pendingTicker}
+          pendingWatchlistItemId={pendingWatchlistItemId}
+          previewErrorMessage={previewMutation.error?.message ?? null}
+          resetThemeMutations={resetThemeMutations}
+          themes={tickerTaxonomyQuery.data?.themes ?? EMPTY_THEMES}
+          themeErrorMessage={themeMutationError?.message ?? null}
+          tickerRows={tickerTaxonomyQuery.data?.tickers ?? EMPTY_TICKER_ROWS}
+          tickerTaxonomyErrorMessage={tickerTaxonomyQuery.error?.message ?? null}
+          tickerTaxonomySaveErrorMessage={updateTickerTaxonomyMutation.error?.message ?? null}
+          watchlistErrorMessage={watchlistQuery.error?.message ?? null}
+          watchlistItems={watchlistQuery.data?.items ?? EMPTY_WATCHLIST_ITEMS}
+          watchlistMutationErrorMessage={watchlistMutationError?.message ?? null}
+        />
       )}
     </main>
-  )
-}
-
-function TickerTaxonomySkeleton() {
-  return (
-    <section className="border-border rounded-md border p-3">
-      <div className="bg-muted h-4 w-32 animate-pulse rounded" />
-      <div className="bg-muted/70 mt-2 h-3 w-full animate-pulse rounded" />
-      <div className="bg-muted/70 mt-2 h-3 w-4/5 animate-pulse rounded" />
-    </section>
-  )
-}
-
-type ImportWarningsProps = {
-  warnings: string[]
-}
-
-function ImportWarnings({ warnings }: ImportWarningsProps) {
-  return (
-    <section className="border-border space-y-1 rounded-md border p-3">
-      <h2 className="text-sm font-semibold">Import warnings</h2>
-      {warnings.slice(0, 10).map((warning) => (
-        <p key={warning} className="text-muted-foreground text-sm">
-          {warning}
-        </p>
-      ))}
-    </section>
-  )
-}
-
-function TargetsEditorSkeleton() {
-  return (
-    <section className="border-border space-y-2 rounded-md border p-3">
-      <div className="bg-muted h-5 w-24 animate-pulse rounded" />
-      <div className="grid gap-2 md:grid-cols-2">
-        <div className="bg-muted/70 h-9 w-full animate-pulse rounded" />
-        <div className="bg-muted/70 h-9 w-full animate-pulse rounded" />
-      </div>
-      <div className="bg-muted/70 h-20 w-full animate-pulse rounded" />
-      <div className="bg-muted/70 h-9 w-full animate-pulse rounded" />
-    </section>
   )
 }

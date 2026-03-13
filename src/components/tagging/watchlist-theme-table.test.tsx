@@ -61,6 +61,19 @@ describe('WatchlistThemeTable', () => {
     expect(screen.queryByRole('columnheader', { name: 'Strategy' })).not.toBeInTheDocument()
   })
 
+  it('renders blank labels for empty dropdown options', () => {
+    render(
+      <WatchlistThemeTable
+        items={ITEMS}
+        onSave={vi.fn().mockResolvedValue(undefined)}
+        pendingItemId={null}
+        themes={THEMES}
+      />,
+    )
+
+    expect(screen.queryByRole('option', { name: 'Unclassified' })).not.toBeInTheDocument()
+  })
+
   it('saves the selected theme for a watchlist row', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn().mockResolvedValue(undefined)

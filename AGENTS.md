@@ -7,7 +7,7 @@ Build a portfolio intelligence app that answers: "What should I buy today for DC
 ## Scope Gate (Hard)
 
 - Work inside the active roadmap phase only.
-- Current active phase: `0.5` (`docs/ROADMAP.md`, `docs/tasks/PHASE-0.5.md`).
+- Current active phase: `0.6` (`docs/ROADMAP.md`, `docs/tasks/PHASE-0.6.md`).
 - Frontend-first product iteration remains default.
 - Do not start Postgres/GraphQL/auth platform work in this phase.
 
@@ -42,7 +42,7 @@ Build a portfolio intelligence app that answers: "What should I buy today for DC
 3. Implement vertically when behavior changes (data -> state/hook -> UI -> tests).
 4. Run checks proportional to change size:
 - Tiny/localized docs or single-line safe edits: checks optional.
-- Multi-file or behavior changes: run `bun lint` (frontend) and relevant targeted tests.
+- Multi-file or behavior changes: run `bun lint`, `bun run test`, and relevant targeted backend tests when backend code changes.
 - Backend Python edits: `uv run ruff format .` then `uv run ruff check .`.
 5. Update docs when decisions or scope change:
 - `docs/guide.md`: rationale/tradeoffs for non-trivial changes.
@@ -85,8 +85,8 @@ Build a portfolio intelligence app that answers: "What should I buy today for DC
 - Avoid `useMemo` and `useCallback` by default.
 - Do not memoize trivial mappings/filters/sorts or inline event handlers preemptively.
 - Use `useMemo` only for genuinely expensive computations or strict referential-stability requirements.
-- Use `useCallback` only when function identity is required by memoized consumers or effect dependencies.
-- Any new `useMemo`/`useCallback` should have a concrete justification in the task notes/PR context.
+- Use `useCallback` only when function identity is required by a real consumer boundary, effect dependency, or measured rerender problem.
+- Do not add memoization to satisfy stylistic lint pressure alone; adjust tooling if it conflicts with the intended React style.
 - Keep effect usage minimal; avoid `useEffect` for pure derivation or synchronous calculations.
 - Every effect must handle cleanup for timers/subscriptions/listeners.
 - Use stable, meaningful list keys from domain IDs/tickers; never array index for reorderable data.
@@ -107,9 +107,13 @@ Build a portfolio intelligence app that answers: "What should I buy today for DC
 
 ### Size + Complexity Limits
 
-- Hard limit: 300 lines per production component/hook file.
-- If close to limit, split by concern (view, state hook, pure logic).
+- Target: keep production route/component/state-hook files under roughly 250-300 lines when practical.
+- Review threshold: once a production route/component/state-hook file is above ~350 lines, consider a split before adding more behavior.
+- Hard limit: 450 lines for production route/component/state-hook files unless there is a clear, documented reason to keep the file cohesive.
+- Pure helper/selector modules may be longer when they remain cohesive, heavily reused, and easy to test.
+- If close to the threshold, split by concern (view, state hook, pure logic, formatting, sorting, or row subcomponents).
 - Existing oversized design-sandbox files should not be copied as patterns for production code.
+- `src/components/design/*` is a sandbox/archive area and is intentionally exempt from production size, memoization, and optimization standards unless a file is being promoted into active product UI.
 
 ### Tailwind + shadcn Best Practices
 
@@ -134,6 +138,7 @@ Use these defaults going forward based on what already improved reliability:
 - Keep URL filter/sort state in dedicated hooks/utilities for shareable/reload-safe views.
 - Centralize normalization rules (ticker formatting, CASH handling) to avoid drift.
 - Prefer pure-function tests for domain logic and targeted component tests for critical UI flows.
+- Ignore optimization pressure in `src/components/design/*`; sandbox explorations are not performance-tuned product code.
 
 ## Python Backend Standards (Keep These)
 

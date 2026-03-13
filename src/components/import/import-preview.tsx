@@ -21,6 +21,12 @@ const QUANTITY_FORMATTER = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 4,
 })
 
+const TARGET_PERCENT_FORMATTER = new Intl.NumberFormat('en-US', {
+  style: 'percent',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
 export function ImportPreview({ preview, warnings }: ImportPreviewProps) {
   return (
     <section className='space-y-3 rounded-md border border-border p-3'>
@@ -77,6 +83,43 @@ export function ImportPreview({ preview, warnings }: ImportPreviewProps) {
               {warning}
             </p>
           ))}
+        </div>
+      ) : null}
+
+      {preview.staleTickerTargets.length > 0 ? (
+        <div className='space-y-2 rounded-md border border-border p-2 text-sm'>
+          <div className='space-y-1'>
+            <p className='font-medium'>Stale targets after import</p>
+            <p className='text-muted-foreground'>
+              Targets are preserved. Importing will not delete them automatically.
+            </p>
+          </div>
+
+          <div className='overflow-x-auto'>
+            <table className='w-full border-collapse text-sm'>
+              <thead>
+                <tr className='bg-muted/40'>
+                  <th className='px-2 py-1.5 text-left'>Account</th>
+                  <th className='px-2 py-1.5 text-left'>Ticker</th>
+                  <th className='px-2 py-1.5 text-right'>Target %</th>
+                </tr>
+              </thead>
+              <tbody>
+                {preview.staleTickerTargets.map((target) => (
+                  <tr
+                    key={`${target.accountType}:${target.ticker}`}
+                    className='border-t border-border'
+                  >
+                    <td className='px-2 py-1.5 font-medium'>{ACCOUNT_LABELS[target.accountType]}</td>
+                    <td className='px-2 py-1.5'>{target.ticker}</td>
+                    <td className='px-2 py-1.5 text-right'>
+                      {TARGET_PERCENT_FORMATTER.format(target.targetPctOfAccount)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : null}
 

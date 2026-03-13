@@ -11,18 +11,16 @@ import {
 } from '@/helpers/portfolio-targets'
 import { buildTickerTargetSections } from '@/helpers/ticker-targets'
 import {
-  usePortfolioPricesQuery,
   usePortfolioTargetsQuery,
-  usePortfolioViewQuery,
   useTickerTargetsQuery,
-  useTickerTaxonomyQuery,
   useUpsertPortfolioTargetMutation,
   useUpsertTickerTargetMutation,
   useUpsertTickerTargetsBatchMutation,
 } from '@/hooks/portfolio'
+import { usePortfolioSnapshot } from '@/hooks/use-portfolio-snapshot'
 import { ACCOUNT_TYPES, type AccountType, type OwnerId } from '@/lib/model'
-import { buildAggregatedTableRows, buildOwnerSummary } from '@/lib/portfolio-view'
-import { buildTaxonomyBreakdown, indexTickerTaxonomyByTicker } from '@/lib/taxonomy'
+import { buildAggregatedTableRows } from '@/lib/portfolio-view'
+import { buildTaxonomyBreakdown } from '@/lib/taxonomy'
 
 type OwnerAccountTargetSection = {
   accountType: AccountType
@@ -41,36 +39,25 @@ export function usePortfolioTargetsWorkspace() {
   const [selectedOwner, setSelectedOwner] = useState<OwnerId>('me')
   const [savingAccountType, setSavingAccountType] = useState<AccountType | null>(null)
 
-  const portfolioViewQuery = usePortfolioViewQuery()
-  const tickerTaxonomyQuery = useTickerTaxonomyQuery()
+  const snapshot = usePortfolioSnapshot()
   const portfolioTargetsQuery = usePortfolioTargetsQuery()
   const tickerTargetsQuery = useTickerTargetsQuery(selectedOwner)
   const upsertPortfolioTargetMutation = useUpsertPortfolioTargetMutation()
   const upsertTickerTargetMutation = useUpsertTickerTargetMutation()
   const upsertTickerTargetsBatchMutation = useUpsertTickerTargetsBatchMutation()
 
-  const positions = portfolioViewQuery.data?.positions ?? []
-  const tickers = [...new Set(positions.filter((position) => !position.isCash).map((position) => position.ticker))].sort()
-  const pricesQuery = usePortfolioPricesQuery(tickers)
-
-  const ownerSummary = buildOwnerSummary({
-    positions,
-    priceByTicker: pricesQuery.data,
-  })
-
-  const sliceTotals = buildSliceTotalsFromOwnerSummary(ownerSummary)
-  const taxonomyByTicker = indexTickerTaxonomyByTicker(tickerTaxonomyQuery.data?.tickers ?? [])
+  const sliceTotals = buildSliceTotalsFromOwnerSummary(snapshot.ownerSummary)
   const accountSections: OwnerAccountTargetSection[] = ACCOUNT_TYPES.map((accountType) => {
     const rowsResult = buildAggregatedTableRows({
-      positions,
+      positions: snapshot.positions,
       selectedOwners: [selectedOwner],
       selectedAccounts: [accountType],
-      priceByTicker: pricesQuery.data,
+      priceByTicker: snapshot.pricesQuery.data,
     })
 
     const taxonomyBreakdown = buildTaxonomyBreakdown({
       rows: rowsResult.rows,
-      taxonomyByTicker,
+      taxonomyByTicker: snapshot.taxonomyByTicker,
     })
 
     const snapshotRows: BucketSnapshot[] = [
@@ -107,10 +94,10 @@ export function usePortfolioTargetsWorkspace() {
     }
   })
   const tickerTargetSections = buildTickerTargetSections({
-    positions,
+    positions: snapshot.positions,
     selectedOwner,
-    priceByTicker: pricesQuery.data,
-    taxonomyByTicker,
+    priceByTicker: snapshot.pricesQuery.data,
+    taxonomyByTicker: snapshot.taxonomyByTicker,
     tickerTargets: tickerTargetsQuery.data?.targets ?? [],
   })
 
@@ -131,9 +118,9 @@ export function usePortfolioTargetsWorkspace() {
   }
 
   async function retrySnapshot(): Promise<void> {
-    await portfolioViewQuery.refetch()
-    await tickerTaxonomyQuery.refetch()
-    await pricesQuery.refetch()
+    await snapshot.portfolioViewQuery.refetch()
+    await snapshot.tickerTaxonomyQuery.refetch()
+    await snapshot.pricesQuery.refetch()
   }
 
   async function saveTickerTarget(
@@ -176,8 +163,13 @@ export function usePortfolioTargetsWorkspace() {
     upsertTickerTargetsBatchMutation,
     retrySnapshot,
     isLoadingSnapshot:
-      portfolioViewQuery.isLoading || tickerTaxonomyQuery.isLoading || pricesQuery.isLoading,
-    snapshotError: portfolioViewQuery.error ?? tickerTaxonomyQuery.error ?? pricesQuery.error,
+      snapshot.portfolioViewQuery.isLoading ||
+      snapshot.tickerTaxonomyQuery.isLoading ||
+      snapshot.pricesQuery.isLoading,
+    snapshotError:
+      snapshot.portfolioViewQuery.error ??
+      snapshot.tickerTaxonomyQuery.error ??
+      snapshot.pricesQuery.error,
   }
 }
 

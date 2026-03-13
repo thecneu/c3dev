@@ -18,6 +18,10 @@ export function formatThemeDisplayName(raw: string): string {
     .join(' ')
 }
 
+export function formatGroupDisplayName(raw: string): string {
+  return formatThemeDisplayName(raw)
+}
+
 function capitalize(token: string): string {
   if (!token) {
     return ''

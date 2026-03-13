@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from app.db import init_db
-from app.repository import fetch_portfolio_targets, upsert_portfolio_target
+from app.repositories.portfolio import fetch_portfolio_targets, upsert_portfolio_target
 
 
 class PortfolioTargetsTests(unittest.TestCase):

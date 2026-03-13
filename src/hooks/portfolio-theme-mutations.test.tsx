@@ -4,12 +4,19 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
-import { useDeleteThemeMutation, useRenameThemeMutation } from './portfolio'
+import {
+  useDeleteThemeGroupMutation,
+  useDeleteThemeMutation,
+  useRenameThemeGroupMutation,
+  useRenameThemeMutation,
+} from './portfolio'
 import { queryKeys } from '@/lib/query-keys'
 
-const { deleteTheme, renameTheme } = vi.hoisted(() => ({
+const { deleteTheme, deleteThemeGroup, renameTheme, renameThemeGroup } = vi.hoisted(() => ({
   deleteTheme: vi.fn(),
+  deleteThemeGroup: vi.fn(),
   renameTheme: vi.fn(),
+  renameThemeGroup: vi.fn(),
 }))
 
 vi.mock('@/api/taxonomy', async () => {
@@ -17,7 +24,9 @@ vi.mock('@/api/taxonomy', async () => {
   return {
     ...actual,
     deleteTheme,
+    deleteThemeGroup,
     renameTheme,
+    renameThemeGroup,
   }
 })
 
@@ -45,6 +54,36 @@ describe('theme mutations', () => {
 
     const { result } = renderHook(() => useDeleteThemeMutation(), { wrapper })
     await result.current.mutateAsync({ themeId: 3 })
+
+    await waitFor(() => {
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: queryKeys.tickerTaxonomy() })
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: queryKeys.watchlist() })
+    })
+  })
+
+  it('invalidates watchlist and ticker taxonomy after group rename', async () => {
+    renameThemeGroup.mockResolvedValue(undefined)
+    const queryClient = new QueryClient()
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    const wrapper = createWrapper(queryClient)
+
+    const { result } = renderHook(() => useRenameThemeGroupMutation(), { wrapper })
+    await result.current.mutateAsync({ groupId: 10, name: 'networking' })
+
+    await waitFor(() => {
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: queryKeys.tickerTaxonomy() })
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: queryKeys.watchlist() })
+    })
+  })
+
+  it('invalidates watchlist and ticker taxonomy after group delete', async () => {
+    deleteThemeGroup.mockResolvedValue(undefined)
+    const queryClient = new QueryClient()
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries')
+    const wrapper = createWrapper(queryClient)
+
+    const { result } = renderHook(() => useDeleteThemeGroupMutation(), { wrapper })
+    await result.current.mutateAsync({ groupId: 10 })
 
     await waitFor(() => {
       expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: queryKeys.tickerTaxonomy() })
