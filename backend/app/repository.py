@@ -10,6 +10,7 @@ from .db import get_connection
 from .models import (
     AccountType,
     AssetType,
+    CreateWatchlistItemRequest,
     ImportedHoldingRow,
     ImportOwnerRequest,
     ImportPreviewAccountBreakdownResponse,
@@ -25,7 +26,9 @@ from .models import (
     TickerTaxonomyItemResponse,
     TickerTaxonomyResponse,
     UpdateTickerTaxonomyRequest,
+    UpdateWatchlistItemRequest,
     UpsertTickerTargetItemRequest,
+    WatchlistItemResponse,
 )
 from .seed import load_seed_payloads, save_owner_seed, seed_file_exists
 from .ticker_symbol import normalize_ticker_symbol
@@ -673,6 +676,128 @@ def delete_theme(theme_id: int) -> None:
         )
 
 
+def fetch_watchlist_items() -> list[WatchlistItemResponse]:
+    with get_connection() as connection:
+        rows = connection.execute(
+            """
+            SELECT
+                wi.id AS id,
+                wi.ticker AS ticker,
+                th.id AS theme_id,
+                th.name AS theme_name
+            FROM watchlist_items wi
+            LEFT JOIN categories th ON th.id = wi.theme_id AND th.level = 'theme'
+            ORDER BY wi.id ASC
+            """
+        ).fetchall()
+
+    return [_build_watchlist_item_response(row) for row in rows]
+
+
+def create_watchlist_item(payload: CreateWatchlistItemRequest) -> WatchlistItemResponse:
+    normalized_ticker = _normalize_ticker_symbol(payload.ticker)
+    if not normalized_ticker:
+        raise ValueError("Ticker symbol is required.")
+
+    created_at_iso = datetime.now(tz=UTC).isoformat()
+    with get_connection() as connection:
+        cursor = connection.execute(
+            """
+            INSERT INTO watchlist_items (
+                ticker,
+                theme_id,
+                created_at_iso,
+                updated_at_iso
+            ) VALUES (?, NULL, ?, ?)
+            """,
+            (
+                normalized_ticker,
+                created_at_iso,
+                created_at_iso,
+            ),
+        )
+        item_id = int(cursor.lastrowid)
+
+    return WatchlistItemResponse(
+        id=item_id,
+        ticker=normalized_ticker,
+        themeId=None,
+        themeName=None,
+    )
+
+
+def update_watchlist_item(
+    item_id: int, payload: UpdateWatchlistItemRequest
+) -> WatchlistItemResponse:
+    updated_at_iso = datetime.now(tz=UTC).isoformat()
+
+    with get_connection() as connection:
+        existing = connection.execute(
+            """
+            SELECT id
+            FROM watchlist_items
+            WHERE id = ?
+            """,
+            (item_id,),
+        ).fetchone()
+        if existing is None:
+            raise ValueError("Watchlist item not found.")
+
+        if payload.themeId is not None:
+            theme_row = connection.execute(
+                """
+                SELECT id
+                FROM categories
+                WHERE id = ? AND level = 'theme'
+                """,
+                (payload.themeId,),
+            ).fetchone()
+            if theme_row is None:
+                raise ValueError("Theme not found.")
+
+        connection.execute(
+            """
+            UPDATE watchlist_items
+            SET theme_id = ?, updated_at_iso = ?
+            WHERE id = ?
+            """,
+            (payload.themeId, updated_at_iso, item_id),
+        )
+        row = connection.execute(
+            """
+            SELECT
+                wi.id AS id,
+                wi.ticker AS ticker,
+                th.id AS theme_id,
+                th.name AS theme_name
+            FROM watchlist_items wi
+            LEFT JOIN categories th ON th.id = wi.theme_id AND th.level = 'theme'
+            WHERE wi.id = ?
+            """,
+            (item_id,),
+        ).fetchone()
+
+    if row is None:
+        raise ValueError("Watchlist item not found.")
+    return _build_watchlist_item_response(row)
+
+
+def delete_watchlist_item(item_id: int) -> None:
+    with get_connection() as connection:
+        existing = connection.execute(
+            """
+            SELECT id
+            FROM watchlist_items
+            WHERE id = ?
+            """,
+            (item_id,),
+        ).fetchone()
+        if existing is None:
+            raise ValueError("Watchlist item not found.")
+
+        connection.execute("DELETE FROM watchlist_items WHERE id = ?", (item_id,))
+
+
 def fetch_ticker_taxonomy_item(symbol: str) -> TickerTaxonomyItemResponse:
     with get_connection() as connection:
         row = connection.execute(
@@ -1166,6 +1291,15 @@ def _read_strategy_bucket(raw: object) -> StrategyBucket | None:
 def _normalize_theme_name(raw: str) -> str:
     compact = " ".join(raw.strip().split())
     return compact.lower()
+
+
+def _build_watchlist_item_response(row: sqlite3.Row) -> WatchlistItemResponse:
+    return WatchlistItemResponse(
+        id=int(row["id"]),
+        ticker=str(row["ticker"]),
+        themeId=int(row["theme_id"]) if row["theme_id"] is not None else None,
+        themeName=str(row["theme_name"]) if row["theme_name"] is not None else None,
+    )
 
 
 def _resolve_targetable_ticker_in_portfolio(

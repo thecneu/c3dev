@@ -1,23 +1,18 @@
 import { useCallback, useMemo } from 'react'
 import { Link } from 'react-router-dom'
-
+import { type PriceItem, type WatchlistItem } from '@/api/types'
 import { HoldingsTable } from '@/components/portfolio/holdings-table'
 import { OwnerSummary } from '@/components/portfolio/owner-summary'
 import { PortfolioFilters } from '@/components/portfolio/portfolio-filters'
 import { PortfolioLoadingSkeleton } from '@/components/portfolio/portfolio-loading-skeleton'
+import { PortfolioSidebar } from '@/components/portfolio/portfolio-sidebar'
 import { QueryError } from '@/components/query-error'
-import {
-  TaxonomySummary,
-  TaxonomySummarySkeleton,
-} from '@/components/taxonomy-summary'
 import { Button } from '@/components/ui/button'
 import { GearIcon } from '@/components/ui/gear-icon'
 import { RetryIcon } from '@/components/ui/retry-icon'
 import { usePortfolioFilterUrlState } from '@/helpers/portfolio-filter-url'
-import {
-  buildSliceTotalsFromOwnerSummary,
-  buildTickerTargetDollarByTicker,
-} from '@/helpers/portfolio-targets'
+import { buildTableDisplayRows, sumRowsTotalDollar } from '@/helpers/holdings-sidebar-filter'
+import { buildSliceTotalsFromOwnerSummary, buildTickerTargetDollarByTicker } from '@/helpers/portfolio-targets'
 import {
   useFailedPriceRetryCoordinator,
   usePortfolioPricesQuery,
@@ -34,30 +29,35 @@ import {
   buildHoldingsLeadPercentByTicker,
   buildHoldingsTargetPercentOfContextByTicker,
 } from '@/lib/holdings-theme-context'
+import { rowMatchesSidebarFilter } from '@/lib/sidebar-taxonomy-filter'
 import {
   buildTargetTaxonomyBreakdown,
   buildTaxonomyBreakdown,
   indexTickerTaxonomyByTicker,
 } from '@/lib/taxonomy'
-
+import { useWatchlistWorkspace } from '@/hooks/use-watchlist-workspace'
 const EMPTY_POSITIONS: PortfolioPosition[] = []
+const EMPTY_WATCHLIST_ITEMS: WatchlistItem[] = []
+const EMPTY_WATCHLIST_PRICES: Record<string, PriceItem> = {}
 
 export function HomePage() {
   const {
     selectedOwners,
     selectedAccounts,
+    sidebarFilter,
     tableSort,
     setSelectedOwners,
     setSelectedAccounts,
+    setSidebarFilter,
     setTableSort,
   } = usePortfolioFilterUrlState()
 
   const portfolioViewQuery = usePortfolioViewQuery()
   const tickerTaxonomyQuery = useTickerTaxonomyQuery()
+  const watchlistWorkspace = useWatchlistWorkspace()
   const meTickerTargetsQuery = useTickerTargetsQuery('me')
   const wifeTickerTargetsQuery = useTickerTargetsQuery('wife')
   const positions = portfolioViewQuery.data?.positions ?? EMPTY_POSITIONS
-
   const tickers = useMemo(
     () =>
       [
@@ -83,7 +83,6 @@ export function HomePage() {
       }),
     [failedPriceRetry.prices, positions],
   )
-
   const tableRowsResult = useMemo(
     () =>
       buildAggregatedTableRows({
@@ -99,79 +98,98 @@ export function HomePage() {
     () => indexTickerTaxonomyByTicker(tickerTaxonomyQuery.data?.tickers ?? []),
     [tickerTaxonomyQuery.data?.tickers],
   )
+  const sidebarMatchedRows = useMemo(() => {
+    if (!sidebarFilter) {
+      return tableRowsResult.rows
+    }
+
+    return tableRowsResult.rows.filter((row) =>
+      rowMatchesSidebarFilter({
+        filterId: sidebarFilter,
+        row,
+        taxonomy: taxonomyByTicker[row.ticker],
+      }),
+    )
+  }, [sidebarFilter, tableRowsResult.rows, taxonomyByTicker])
+  const tableDisplayRows = useMemo(
+    () => buildTableDisplayRows({ baseRows: tableRowsResult.rows, sidebarMatchedRows, sidebarFilter }),
+    [sidebarFilter, sidebarMatchedRows, tableRowsResult.rows],
+  )
+  const tableSelectedTotalDollar = sumRowsTotalDollar(tableDisplayRows)
+  const filteredHoldingsTotalDollar = sidebarFilter ? sumRowsTotalDollar(sidebarMatchedRows) : 0
   const leadingPercentByTicker = useMemo(
     () =>
       buildHoldingsLeadPercentByTicker({
-        rows: tableRowsResult.rows,
+        rows: tableDisplayRows,
         taxonomyByTicker,
       }),
-    [tableRowsResult.rows, taxonomyByTicker],
-  )
-  const sliceTotals = useMemo(
-    () => buildSliceTotalsFromOwnerSummary(ownerSummary),
-    [ownerSummary],
-  )
-  const allTickerTargets = useMemo(
-    () => [
-      ...(meTickerTargetsQuery.data?.targets ?? []),
-      ...(wifeTickerTargetsQuery.data?.targets ?? []),
-    ],
-    [meTickerTargetsQuery.data?.targets, wifeTickerTargetsQuery.data?.targets],
+    [tableDisplayRows, taxonomyByTicker],
   )
   const targetDollarByTickerRaw = useMemo(
-    () =>
-      buildTickerTargetDollarByTicker({
-        sliceTotals,
+    () => {
+      const allTickerTargets = [
+        ...(meTickerTargetsQuery.data?.targets ?? []),
+        ...(wifeTickerTargetsQuery.data?.targets ?? []),
+      ]
+
+      return buildTickerTargetDollarByTicker({
+        sliceTotals: buildSliceTotalsFromOwnerSummary(ownerSummary),
         tickerTargets: allTickerTargets,
         selectedOwners,
         selectedAccounts,
-      }),
-    [allTickerTargets, selectedAccounts, selectedOwners, sliceTotals],
+      })
+    },
+    [
+      meTickerTargetsQuery.data?.targets,
+      ownerSummary,
+      selectedAccounts,
+      selectedOwners,
+      wifeTickerTargetsQuery.data?.targets,
+    ],
   )
   const targetDollarByTicker = useMemo(
     () =>
-      tableRowsResult.rows.reduce<Record<string, number>>((accumulator, row) => {
+      tableDisplayRows.reduce<Record<string, number>>((accumulator, row) => {
         accumulator[row.ticker] = targetDollarByTickerRaw[row.ticker.toUpperCase()] ?? 0
         return accumulator
       }, {}),
-    [tableRowsResult.rows, targetDollarByTickerRaw],
+    [tableDisplayRows, targetDollarByTickerRaw],
   )
   const targetPercentOfSelectedByTicker = useMemo(
     () =>
-      tableRowsResult.rows.reduce<Record<string, number>>((accumulator, row) => {
+      tableDisplayRows.reduce<Record<string, number>>((accumulator, row) => {
         const targetDollar = targetDollarByTicker[row.ticker] ?? 0
         accumulator[row.ticker] =
-          tableRowsResult.selectedTotalDollar > 0 ? targetDollar / tableRowsResult.selectedTotalDollar : 0
+          tableSelectedTotalDollar > 0 ? targetDollar / tableSelectedTotalDollar : 0
         return accumulator
       }, {}),
-    [tableRowsResult.rows, tableRowsResult.selectedTotalDollar, targetDollarByTicker],
+    [tableDisplayRows, tableSelectedTotalDollar, targetDollarByTicker],
   )
   const targetPercentOfContextByTicker = useMemo(
     () =>
       buildHoldingsTargetPercentOfContextByTicker({
-        rows: tableRowsResult.rows,
+        rows: tableDisplayRows,
         taxonomyByTicker,
         targetDollarByTicker: targetDollarByTickerRaw,
       }),
-    [tableRowsResult.rows, targetDollarByTickerRaw, taxonomyByTicker],
+    [tableDisplayRows, targetDollarByTickerRaw, taxonomyByTicker],
   )
-
   const taxonomyBreakdown = useMemo(
     () =>
       buildTaxonomyBreakdown({
-        rows: tableRowsResult.rows,
+        rows: sidebarMatchedRows,
         taxonomyByTicker,
       }),
-    [tableRowsResult.rows, taxonomyByTicker],
+    [sidebarMatchedRows, taxonomyByTicker],
   )
   const targetTaxonomyBreakdown = useMemo(
     () =>
       buildTargetTaxonomyBreakdown({
-        rows: tableRowsResult.rows,
+        rows: sidebarMatchedRows,
         taxonomyByTicker,
         targetDollarByTicker: targetDollarByTickerRaw,
       }),
-    [tableRowsResult.rows, targetDollarByTickerRaw, taxonomyByTicker],
+    [sidebarMatchedRows, targetDollarByTickerRaw, taxonomyByTicker],
   )
 
   const handlePortfolioRetry = useCallback(() => {
@@ -180,12 +198,17 @@ export function HomePage() {
   const handleTickerTaxonomyRetry = useCallback(() => {
     void tickerTaxonomyQuery.refetch()
   }, [tickerTaxonomyQuery])
+  const handleWatchlistRetry = useCallback(() => {
+    void watchlistWorkspace.watchlistQuery.refetch()
+    void watchlistWorkspace.pricesQuery.refetch()
+  }, [watchlistWorkspace])
   const handleForceRetryQuotes = useCallback(() => {
     void failedPriceRetry.retryFailedNow()
   }, [failedPriceRetry])
   const canForceRetryQuotes =
     failedPriceRetry.isCapped && failedPriceRetry.failedCount > 0
-
+  const watchlistItems = watchlistWorkspace.watchlistQuery.data?.items ?? EMPTY_WATCHLIST_ITEMS
+  const watchlistPrices = watchlistWorkspace.pricesQuery.data ?? EMPTY_WATCHLIST_PRICES
   return (
     <main className="mx-auto w-full max-w-[100rem] space-y-5 px-6 py-5">
       <header className="space-y-1">
@@ -219,9 +242,7 @@ export function HomePage() {
           Portfolio view with owner/account filters and live-or-stale quote context.
         </p>
       </header>
-
       {portfolioViewQuery.isLoading ? <PortfolioLoadingSkeleton /> : null}
-
       {portfolioViewQuery.error ? (
         <QueryError
           title="Failed to load portfolio view"
@@ -234,46 +255,49 @@ export function HomePage() {
       {!portfolioViewQuery.error && !portfolioViewQuery.isLoading ? (
         <>
           <OwnerSummary summary={ownerSummary} />
-
           <PortfolioFilters
             selectedAccounts={selectedAccounts}
             selectedOwners={selectedOwners}
             onAccountsChange={setSelectedAccounts}
             onOwnersChange={setSelectedOwners}
           />
-
           <section className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_25rem]">
             <HoldingsTable
+              filteredHoldingsTotalDollar={filteredHoldingsTotalDollar}
+              isSidebarFilterActive={sidebarFilter !== null}
               leadingPercentByTicker={leadingPercentByTicker}
               onSortChange={setTableSort}
-              rows={tableRowsResult.rows}
-              selectedTotalDollar={tableRowsResult.selectedTotalDollar}
+              rows={tableDisplayRows}
+              selectedTotalDollar={tableSelectedTotalDollar}
               sort={tableSort}
               targetDollarByTicker={targetDollarByTicker}
               targetPercentOfContextByTicker={targetPercentOfContextByTicker}
               targetPercentOfSelectedByTicker={targetPercentOfSelectedByTicker}
             />
-
-            <aside className="space-y-4">
-              {tickerTaxonomyQuery.isLoading ? <TaxonomySummarySkeleton /> : null}
-
-              {tickerTaxonomyQuery.error ? (
-                <QueryError
-                  title="Failed to load taxonomy breakdown"
-                  message={tickerTaxonomyQuery.error.message}
-                  onRetry={handleTickerTaxonomyRetry}
-                />
-              ) : null}
-
-              {!tickerTaxonomyQuery.isLoading && !tickerTaxonomyQuery.error ? (
-                <TaxonomySummary
-                  breakdown={taxonomyBreakdown}
-                  targetBreakdown={targetTaxonomyBreakdown}
-                />
-              ) : null}
-            </aside>
+            <PortfolioSidebar
+              activeSidebarFilter={sidebarFilter}
+              createWatchlistErrorMessage={watchlistWorkspace.createWatchlistItemMutation.error?.message ?? null}
+              deleteWatchlistItemId={watchlistWorkspace.pendingDeleteItemId}
+              isCreatingWatchlistItem={watchlistWorkspace.createWatchlistItemMutation.isPending}
+              isTaxonomyLoading={tickerTaxonomyQuery.isLoading}
+              isWatchlistLoading={watchlistWorkspace.watchlistQuery.isLoading}
+              items={watchlistItems}
+              onCreateWatchlistItem={watchlistWorkspace.handleCreateWatchlistItem}
+              onDeleteWatchlistItem={watchlistWorkspace.handleDeleteWatchlistItem}
+              onSidebarFilterChange={setSidebarFilter}
+              onTaxonomyRetry={handleTickerTaxonomyRetry}
+              onWatchlistRetry={handleWatchlistRetry}
+              pricesByTicker={watchlistPrices}
+              targetBreakdown={targetTaxonomyBreakdown}
+              taxonomyBreakdown={taxonomyBreakdown}
+              taxonomyErrorMessage={tickerTaxonomyQuery.error?.message ?? null}
+              watchlistErrorMessage={
+                watchlistWorkspace.watchlistQuery.error?.message ??
+                watchlistWorkspace.pricesQuery.error?.message ??
+                null
+              }
+            />
           </section>
-
         </>
       ) : null}
     </main>

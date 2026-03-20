@@ -4,6 +4,7 @@ export const queryKeys = {
   portfolioTargets: () => ['portfolio-targets'] as const,
   tickerTargets: (owner: string) => ['ticker-targets', owner] as const,
   tickerTaxonomy: () => ['ticker-taxonomy'] as const,
+  watchlist: () => ['watchlist'] as const,
 }
 
 function normalizeSymbolKey(symbols: readonly string[]): string {

@@ -13,6 +13,8 @@ import {
   type TickerTargetItem,
   type TickerTargetsData,
   type TickerTaxonomyData,
+  type WatchlistItem,
+  type WatchlistItemsData,
 } from './types'
 import {
   readAccountType,
@@ -85,6 +87,12 @@ export function parseTickerTaxonomyData(raw: unknown): TickerTaxonomyData {
   }
 }
 
+export function parseWatchlistItemsData(raw: unknown): WatchlistItemsData {
+  const record = readRecord(raw, 'watchlist items response')
+  const items = readArray(record.items, 'watchlist.items').map(parseWatchlistItem)
+  return { items }
+}
+
 export function parsePortfolioTargetsData(raw: unknown): PortfolioTargetsData {
   const record = readRecord(raw, 'portfolio targets response')
   const targets = readArray(record.targets, 'portfolioTargets.targets').map(parsePortfolioSliceTarget)
@@ -115,6 +123,16 @@ export function parseThemeOption(raw: unknown): ThemeOption {
     id: readPositiveNumber(record.id, 'theme.id'),
     name: readString(record.name, 'theme.name'),
     isSystem: readBoolean(record.isSystem, 'theme.isSystem'),
+  }
+}
+
+export function parseWatchlistItem(raw: unknown): WatchlistItem {
+  const record = readRecord(raw, 'watchlist item')
+  return {
+    id: readPositiveNumber(record.id, 'watchlistItem.id'),
+    ticker: readString(record.ticker, 'watchlistItem.ticker'),
+    themeId: readPositiveNumberOrNull(record.themeId, 'watchlistItem.themeId'),
+    themeName: readStringOrNull(record.themeName, 'watchlistItem.themeName'),
   }
 }
 

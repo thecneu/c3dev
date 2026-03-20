@@ -64,3 +64,11 @@ CREATE TABLE IF NOT EXISTS ticker_targets (
     updated_at_iso TEXT NOT NULL,
     PRIMARY KEY (portfolio_id, ticker_id)
 );
+
+CREATE TABLE IF NOT EXISTS watchlist_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticker TEXT NOT NULL,
+    theme_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    created_at_iso TEXT NOT NULL,
+    updated_at_iso TEXT NOT NULL
+);

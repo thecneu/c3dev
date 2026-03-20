@@ -25,6 +25,7 @@ def init_db() -> None:
         migrate_tickers_table(connection)
         migrate_holdings_table(connection)
         migrate_ticker_targets_table(connection)
+        migrate_watchlist_tables(connection)
         migrate_ticker_symbols(connection)
         migrate_default_growth_bucket(connection)
 
@@ -86,6 +87,71 @@ def migrate_ticker_targets_table(connection: sqlite3.Connection) -> None:
         )
         """
     )
+
+
+def migrate_watchlist_tables(connection: sqlite3.Connection) -> None:
+    columns = connection.execute("PRAGMA table_info(watchlist_items)").fetchall()
+    column_names = {str(column["name"]) for column in columns}
+    expected_columns = {"id", "ticker", "theme_id", "created_at_iso", "updated_at_iso"}
+    has_legacy_columns = {"name", "watchlist_type", "category_id"} & column_names
+
+    if not columns:
+        connection.execute(
+            """
+            CREATE TABLE watchlist_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticker TEXT NOT NULL,
+                theme_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+                created_at_iso TEXT NOT NULL,
+                updated_at_iso TEXT NOT NULL
+            )
+            """
+        )
+    elif has_legacy_columns or expected_columns - column_names:
+        connection.execute("ALTER TABLE watchlist_items RENAME TO watchlist_items_legacy")
+        connection.execute(
+            """
+            CREATE TABLE watchlist_items (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ticker TEXT NOT NULL,
+                theme_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+                created_at_iso TEXT NOT NULL,
+                updated_at_iso TEXT NOT NULL
+            )
+            """
+        )
+
+        if "category_id" in column_names:
+            connection.execute(
+                """
+                INSERT INTO watchlist_items (id, ticker, theme_id, created_at_iso, updated_at_iso)
+                SELECT
+                    legacy.id,
+                    legacy.ticker,
+                    (
+                        SELECT categories.id
+                        FROM watchlist_categories
+                        JOIN categories
+                            ON categories.level = 'theme'
+                           AND categories.name = watchlist_categories.name
+                        WHERE watchlist_categories.id = legacy.category_id
+                    ) AS theme_id,
+                    legacy.created_at_iso,
+                    legacy.updated_at_iso
+                FROM watchlist_items_legacy AS legacy
+                """
+            )
+        else:
+            connection.execute(
+                """
+                INSERT INTO watchlist_items (id, ticker, theme_id, created_at_iso, updated_at_iso)
+                SELECT id, ticker, theme_id, created_at_iso, updated_at_iso
+                FROM watchlist_items_legacy
+                """
+            )
+        connection.execute("DROP TABLE watchlist_items_legacy")
+
+    connection.execute("DROP TABLE IF EXISTS watchlist_categories")
 
 
 def migrate_ticker_symbols(connection: sqlite3.Connection) -> None:

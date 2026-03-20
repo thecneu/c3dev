@@ -179,17 +179,38 @@ describe('HoldingsTable', () => {
     const tickerCells = screen.getAllByRole('cell', { name: /AAPL|MSFT|CASH/ })
     expect(tickerCells.map((cell) => cell.textContent)).toEqual(['CASH', 'MSFT', 'AAPL'])
   })
+
+  it('shows centered selected total and keeps total when sidebar filtering is active', () => {
+    renderHoldingsTable({
+      filteredHoldingsTotalDollar: 250,
+      isSidebarFilterActive: true,
+    })
+
+    const selectedTotal = screen.getByText('Selected Total: $250.00')
+    expect(selectedTotal).toHaveClass('text-center')
+    expect(selectedTotal.closest('div')).toHaveClass('grid')
+
+    const total = screen.getByText('Total: $260.00')
+    expect(total).toBeInTheDocument()
+    expect(total).toHaveClass('text-right')
+  })
 })
 
 function renderHoldingsTable({
+  filteredHoldingsTotalDollar = 0,
   onSortChange = vi.fn(),
+  isSidebarFilterActive = false,
   sort = DEFAULT_SORT,
 }: {
+  filteredHoldingsTotalDollar?: number
   onSortChange?: (sort: AggregatedTableSort) => void
+  isSidebarFilterActive?: boolean
   sort?: AggregatedTableSort
 } = {}) {
   render(
     <HoldingsTable
+      filteredHoldingsTotalDollar={filteredHoldingsTotalDollar}
+      isSidebarFilterActive={isSidebarFilterActive}
       leadingPercentByTicker={LEADING_PERCENT_BY_TICKER}
       onSortChange={onSortChange}
       rows={ROWS}

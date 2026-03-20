@@ -1,5 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { vi } from 'vitest'
 
 import { type TaxonomyBreakdown } from '@/lib/taxonomy'
 
@@ -68,7 +70,14 @@ const NON_NEGATIVE_GROWTH_TARGET: TaxonomyBreakdown = {
 
 describe('TaxonomySummary', () => {
   it('shows current and target percentages in row labels with delta lines', () => {
-    render(<TaxonomySummary breakdown={BREAKDOWN} targetBreakdown={TARGET_BREAKDOWN} />)
+    render(
+      <TaxonomySummary
+        activeSidebarFilter={null}
+        breakdown={BREAKDOWN}
+        onSidebarFilterChange={vi.fn()}
+        targetBreakdown={TARGET_BREAKDOWN}
+      />,
+    )
 
     expect(screen.getAllByText('$100.00 (20.0% / 10.0%)')).toHaveLength(2)
     expect(screen.getByText('$80.00 (16.0% / 0.0%)')).toBeInTheDocument()
@@ -80,7 +89,14 @@ describe('TaxonomySummary', () => {
   })
 
   it('shows current/target labels and delta lines in card headers', () => {
-    render(<TaxonomySummary breakdown={BREAKDOWN} targetBreakdown={TARGET_BREAKDOWN} />)
+    render(
+      <TaxonomySummary
+        activeSidebarFilter={null}
+        breakdown={BREAKDOWN}
+        onSidebarFilterChange={vi.fn()}
+        targetBreakdown={TARGET_BREAKDOWN}
+      />,
+    )
 
     const coreHeader = screen.getByRole('heading', { name: 'Core' }).closest('div')
     const growthHeader = screen.getByRole('heading', { name: 'Growth' }).closest('div')
@@ -96,12 +112,72 @@ describe('TaxonomySummary', () => {
   })
 
   it('uses muted styling for non-negative header deltas', () => {
-    render(<TaxonomySummary breakdown={BREAKDOWN} targetBreakdown={NON_NEGATIVE_GROWTH_TARGET} />)
+    render(
+      <TaxonomySummary
+        activeSidebarFilter={null}
+        breakdown={BREAKDOWN}
+        onSidebarFilterChange={vi.fn()}
+        targetBreakdown={NON_NEGATIVE_GROWTH_TARGET}
+      />,
+    )
 
     const growthHeader = screen.getByRole('heading', { name: 'Growth' }).closest('div')
     expect(growthHeader).not.toBeNull()
     const growthDelta = within(growthHeader as HTMLElement).getByText('+$40.00')
     expect(growthDelta).toHaveClass('text-muted-foreground')
     expect(growthDelta).not.toHaveClass('text-red-600')
+  })
+
+  it('clicks clickable rows and toggles the active row off', async () => {
+    const user = userEvent.setup()
+    const onSidebarFilterChange = vi.fn()
+
+    const { rerender } = render(
+      <TaxonomySummary
+        activeSidebarFilter={null}
+        breakdown={BREAKDOWN}
+        onSidebarFilterChange={onSidebarFilterChange}
+        targetBreakdown={TARGET_BREAKDOWN}
+      />,
+    )
+
+    const coreButton = screen.getByRole('button', { name: 'Core' })
+    expect(coreButton).toHaveClass('cursor-pointer')
+    await user.click(coreButton)
+    expect(onSidebarFilterChange).toHaveBeenCalledWith('strategy:core')
+
+    rerender(
+      <TaxonomySummary
+        activeSidebarFilter='strategy:core'
+        breakdown={BREAKDOWN}
+        onSidebarFilterChange={onSidebarFilterChange}
+        targetBreakdown={TARGET_BREAKDOWN}
+      />,
+    )
+
+    const activeCoreButton = screen.getByRole('button', { name: 'Core' })
+    expect(activeCoreButton).toHaveAttribute('aria-pressed', 'true')
+    await user.click(activeCoreButton)
+    expect(onSidebarFilterChange).toHaveBeenLastCalledWith(null)
+  })
+
+  it('keeps Cash and Total non-clickable and supports clear button when active', async () => {
+    const user = userEvent.setup()
+    const onSidebarFilterChange = vi.fn()
+
+    render(
+      <TaxonomySummary
+        activeSidebarFilter='strategy:growth'
+        breakdown={BREAKDOWN}
+        onSidebarFilterChange={onSidebarFilterChange}
+        targetBreakdown={TARGET_BREAKDOWN}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: 'Cash' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Total' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(onSidebarFilterChange).toHaveBeenCalledWith(null)
   })
 })

@@ -73,6 +73,17 @@ class ThemeOptionResponse(BaseModel):
     isSystem: bool
 
 
+class WatchlistItemResponse(BaseModel):
+    id: int
+    ticker: str
+    themeId: int | None
+    themeName: str | None
+
+
+class WatchlistItemsResponse(BaseModel):
+    items: list[WatchlistItemResponse]
+
+
 class TickerTaxonomyItemResponse(BaseModel):
     ticker: str
     isCash: bool
@@ -144,6 +155,16 @@ class ThemeUpsertRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     name: str = Field(min_length=1)
+
+
+class CreateWatchlistItemRequest(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    ticker: str = Field(min_length=1)
+
+
+class UpdateWatchlistItemRequest(BaseModel):
+    themeId: int | None = Field(default=None, ge=1)
 
 
 class PriceItemResponse(BaseModel):

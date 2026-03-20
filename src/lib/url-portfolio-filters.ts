@@ -5,16 +5,19 @@ import {
   DEFAULT_AGGREGATED_TABLE_SORT,
   type SortDirection,
 } from '@/lib/portfolio-view'
+import { type SidebarFilterId, parseSidebarFilterId } from '@/lib/sidebar-taxonomy-filter'
 
 const OWNERS_PARAM_KEY = 'owners'
 const ACCOUNTS_PARAM_KEY = 'accounts'
 const SORT_PARAM_KEY = 'sort'
 const DIRECTION_PARAM_KEY = 'direction'
+const SIDEBAR_FILTER_PARAM_KEY = 'sidebar'
 const DEFAULT_OWNER: OwnerId = 'me'
 
 export type PortfolioFilterQueryState = {
   owners: OwnerId[]
   accounts: AccountType[]
+  sidebarFilter: SidebarFilterId | null
   sort: AggregatedTableSort
 }
 
@@ -24,8 +27,10 @@ export function readPortfolioFilterQuery(search: string): PortfolioFilterQuerySt
   const accountParam = readParamState(searchParams, ACCOUNTS_PARAM_KEY)
   const sortTokens = readParamTokens(searchParams, SORT_PARAM_KEY)
   const directionTokens = readParamTokens(searchParams, DIRECTION_PARAM_KEY)
+  const sidebarFilterTokens = readParamTokens(searchParams, SIDEBAR_FILTER_PARAM_KEY)
   const sortKey = sanitizeSortKey(sortTokens)
   const sortDirection = sanitizeSortDirection(directionTokens, sortKey)
+  const sidebarFilter = sanitizeSidebarFilter(sidebarFilterTokens)
 
   const normalizedOwners = normalizeOwnerSelection(ownerParam.tokens)
   const normalizedAccounts = normalizeAccountSelection(accountParam.tokens)
@@ -33,6 +38,7 @@ export function readPortfolioFilterQuery(search: string): PortfolioFilterQuerySt
   return {
     owners: resolveOwnersSelection(normalizedOwners, ownerParam),
     accounts: resolveAccountsSelection(normalizedAccounts, accountParam),
+    sidebarFilter,
     sort: {
       key: sortKey,
       direction: sortDirection,
@@ -45,9 +51,18 @@ export function writePortfolioFilterQuery(state: PortfolioFilterQueryState): str
   const accounts = normalizeAccountSelection(state.accounts)
   const sortKey = sanitizeSortKey([toSortToken(state.sort.key)])
   const sortDirection = sanitizeSortDirection([state.sort.direction], sortKey)
-  return `${OWNERS_PARAM_KEY}=${owners.map(encodeURIComponent).join(',')}&${ACCOUNTS_PARAM_KEY}=${accounts
-    .map(encodeURIComponent)
-    .join(',')}&${SORT_PARAM_KEY}=${encodeURIComponent(toSortToken(sortKey))}&${DIRECTION_PARAM_KEY}=${encodeURIComponent(sortDirection)}`
+  const entries = [
+    `${OWNERS_PARAM_KEY}=${owners.map(encodeURIComponent).join(',')}`,
+    `${ACCOUNTS_PARAM_KEY}=${accounts.map(encodeURIComponent).join(',')}`,
+    `${SORT_PARAM_KEY}=${encodeURIComponent(toSortToken(sortKey))}`,
+    `${DIRECTION_PARAM_KEY}=${encodeURIComponent(sortDirection)}`,
+  ]
+
+  if (state.sidebarFilter) {
+    entries.push(`${SIDEBAR_FILTER_PARAM_KEY}=${encodeURIComponent(state.sidebarFilter)}`)
+  }
+
+  return entries.join('&')
 }
 
 export function mergePortfolioFilterQuery(search: string, state: PortfolioFilterQueryState): string {
@@ -56,6 +71,7 @@ export function mergePortfolioFilterQuery(search: string, state: PortfolioFilter
   searchParams.delete(ACCOUNTS_PARAM_KEY)
   searchParams.delete(SORT_PARAM_KEY)
   searchParams.delete(DIRECTION_PARAM_KEY)
+  searchParams.delete(SIDEBAR_FILTER_PARAM_KEY)
 
   const entries: string[] = []
   for (const [key, value] of searchParams.entries()) {
@@ -211,4 +227,14 @@ function resolveAccountsSelection(normalizedAccounts: AccountType[], accountPara
     return []
   }
   return [...ACCOUNT_TYPES]
+}
+
+function sanitizeSidebarFilter(values: readonly string[]): SidebarFilterId | null {
+  for (let index = values.length - 1; index >= 0; index -= 1) {
+    const parsed = parseSidebarFilterId(values[index])
+    if (parsed) {
+      return parsed
+    }
+  }
+  return null
 }

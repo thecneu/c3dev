@@ -65,6 +65,17 @@ export type TickerTaxonomyData = {
   themes: ThemeOption[]
 }
 
+export type WatchlistItem = {
+  id: number
+  ticker: string
+  themeId: number | null
+  themeName: string | null
+}
+
+export type WatchlistItemsData = {
+  items: WatchlistItem[]
+}
+
 export type UpdateTickerTaxonomyPayload = {
   assetType: TaxonomyAssetType | null
   strategyBucket: StrategyBucket | null
@@ -109,4 +120,12 @@ export type UpsertTickerTargetsBatchPayload = {
     ticker: string
     targetPctOfAccount: number
   }>
+}
+
+export type CreateWatchlistItemPayload = {
+  ticker: string
+}
+
+export type UpdateWatchlistItemPayload = {
+  themeId: number | null
 }

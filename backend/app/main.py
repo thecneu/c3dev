@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .db import init_db
 from .models import (
     AccountType,
+    CreateWatchlistItemRequest,
     ImportOwnerRequest,
     ImportPreviewResponse,
     OwnerName,
@@ -24,14 +25,19 @@ from .models import (
     TickerTaxonomyItemResponse,
     TickerTaxonomyResponse,
     UpdateTickerTaxonomyRequest,
+    UpdateWatchlistItemRequest,
     UpsertPortfolioTargetRequest,
     UpsertTickerTargetRequest,
     UpsertTickerTargetsBatchRequest,
+    WatchlistItemResponse,
+    WatchlistItemsResponse,
 )
 from .prices import FinnhubPriceService
 from .repository import (
     create_theme,
+    create_watchlist_item,
     delete_theme,
+    delete_watchlist_item,
     ensure_seed_snapshot_from_db,
     ensure_taxonomy_seeds,
     fetch_import_preview,
@@ -39,10 +45,12 @@ from .repository import (
     fetch_portfolio_view,
     fetch_ticker_targets,
     fetch_ticker_taxonomy,
+    fetch_watchlist_items,
     rename_theme,
     restore_seed_imports_if_empty,
     save_owner_import,
     save_ticker_taxonomy,
+    update_watchlist_item,
     upsert_portfolio_target,
     upsert_ticker_target,
     upsert_ticker_targets_batch,
@@ -189,6 +197,47 @@ def post_theme(payload: ThemeUpsertRequest) -> ThemeOptionResponse:
         return create_theme(payload.name)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/api/watchlist", response_model=WatchlistItemsResponse)
+def get_watchlist() -> WatchlistItemsResponse:
+    return WatchlistItemsResponse(items=fetch_watchlist_items())
+
+
+@app.post("/api/watchlist", response_model=WatchlistItemResponse)
+async def post_watchlist_item(payload: CreateWatchlistItemRequest) -> WatchlistItemResponse:
+    normalized_ticker = payload.ticker.strip().upper()
+    prices = await price_service.get_prices([normalized_ticker])
+    item = prices[0] if prices else None
+    if item is None or item.price is None or item.source == "error":
+        raise HTTPException(
+            status_code=422,
+            detail=f"Ticker '{normalized_ticker}' could not be validated.",
+        )
+
+    try:
+        return create_watchlist_item(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.patch("/api/watchlist/{item_id}", response_model=WatchlistItemResponse)
+def patch_watchlist_item(
+    item_id: int, payload: UpdateWatchlistItemRequest
+) -> WatchlistItemResponse:
+    try:
+        return update_watchlist_item(item_id, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.delete("/api/watchlist/{item_id}")
+def remove_watchlist_item(item_id: int) -> dict[str, str]:
+    try:
+        delete_watchlist_item(item_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"status": "ok"}
 
 
 @app.patch("/api/themes/{theme_id}", response_model=ThemeOptionResponse)

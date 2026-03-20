@@ -11,6 +11,7 @@ describe('url portfolio filters', () => {
     expect(readPortfolioFilterQuery('')).toEqual({
       owners: ['me'],
       accounts: ['tax', 'trad', 'roth'],
+      sidebarFilter: null,
       sort: { key: 'totalDollar', direction: 'desc' },
     })
   })
@@ -19,6 +20,7 @@ describe('url portfolio filters', () => {
     expect(readPortfolioFilterQuery('?owners=wife,me&accounts=roth,tax&sort=ticker&direction=asc')).toEqual({
       owners: ['me', 'wife'],
       accounts: ['tax', 'roth'],
+      sidebarFilter: null,
       sort: { key: 'ticker', direction: 'asc' },
     })
   })
@@ -27,12 +29,14 @@ describe('url portfolio filters', () => {
     expect(readPortfolioFilterQuery('?owners=wife,unknown&accounts=bad&sort=invalid&direction=up')).toEqual({
       owners: ['wife'],
       accounts: ['tax', 'trad', 'roth'],
+      sidebarFilter: null,
       sort: { key: 'totalDollar', direction: 'desc' },
     })
 
     expect(readPortfolioFilterQuery('?owners=unknown&accounts=bad&sort=invalid&direction=up')).toEqual({
       owners: ['me'],
       accounts: ['tax', 'trad', 'roth'],
+      sidebarFilter: null,
       sort: { key: 'totalDollar', direction: 'desc' },
     })
   })
@@ -43,6 +47,7 @@ describe('url portfolio filters', () => {
     ).toEqual({
       owners: ['wife'],
       accounts: ['tax', 'roth'],
+      sidebarFilter: null,
       sort: { key: 'ticker', direction: 'asc' },
     })
   })
@@ -51,7 +56,26 @@ describe('url portfolio filters', () => {
     expect(readPortfolioFilterQuery('?owners=me&accounts=tax&sort=context&direction=desc')).toEqual({
       owners: ['me'],
       accounts: ['tax'],
+      sidebarFilter: null,
       sort: { key: 'themeEtfPercent', direction: 'desc' },
+    })
+  })
+
+  it('parses sidebar filter token when valid', () => {
+    expect(readPortfolioFilterQuery('?owners=me&accounts=tax&sidebar=strategy%3Acore')).toEqual({
+      owners: ['me'],
+      accounts: ['tax'],
+      sidebarFilter: 'strategy:core',
+      sort: { key: 'totalDollar', direction: 'desc' },
+    })
+  })
+
+  it('drops invalid sidebar filter token', () => {
+    expect(readPortfolioFilterQuery('?owners=me&accounts=tax&sidebar=unknown')).toEqual({
+      owners: ['me'],
+      accounts: ['tax'],
+      sidebarFilter: null,
+      sort: { key: 'totalDollar', direction: 'desc' },
     })
   })
 
@@ -60,6 +84,7 @@ describe('url portfolio filters', () => {
       writePortfolioFilterQuery({
         owners: ['wife', 'me'],
         accounts: ['roth', 'tax'],
+        sidebarFilter: null,
         sort: { key: 'dayChangePercent', direction: 'desc' },
       }),
     ).toBe('owners=me,wife&accounts=tax,roth&sort=day&direction=desc')
@@ -70,9 +95,21 @@ describe('url portfolio filters', () => {
       writePortfolioFilterQuery({
         owners: ['me'],
         accounts: ['tax'],
+        sidebarFilter: null,
         sort: { key: 'themeEtfPercent', direction: 'desc' },
       }),
     ).toBe('owners=me&accounts=tax&sort=context&direction=desc')
+  })
+
+  it('writes sidebar filter token when set', () => {
+    expect(
+      writePortfolioFilterQuery({
+        owners: ['me'],
+        accounts: ['tax'],
+        sidebarFilter: 'strategy:core',
+        sort: { key: 'totalDollar', direction: 'desc' },
+      }),
+    ).toBe('owners=me&accounts=tax&sort=total&direction=desc&sidebar=strategy%3Acore')
   })
 
   it('writes explicit empty owner selection when owner list is empty', () => {
@@ -80,6 +117,7 @@ describe('url portfolio filters', () => {
       writePortfolioFilterQuery({
         owners: [],
         accounts: ['tax', 'trad', 'roth'],
+        sidebarFilter: null,
         sort: { key: 'totalDollar', direction: 'desc' },
       }),
     ).toBe('owners=&accounts=tax,trad,roth&sort=total&direction=desc')
@@ -89,6 +127,7 @@ describe('url portfolio filters', () => {
     expect(readPortfolioFilterQuery('?owners=&accounts=&sort=total&direction=desc')).toEqual({
       owners: [],
       accounts: [],
+      sidebarFilter: null,
       sort: { key: 'totalDollar', direction: 'desc' },
     })
   })
@@ -98,6 +137,7 @@ describe('url portfolio filters', () => {
       mergePortfolioFilterQuery('?view=compact&owners=wife&accounts=roth&sort=ticker&theme=ocean', {
         owners: ['me'],
         accounts: ['tax', 'trad'],
+        sidebarFilter: null,
         sort: { key: 'percentOfSelectedTotal', direction: 'desc' },
       }),
     ).toBe('?view=compact&theme=ocean&owners=me&accounts=tax,trad&sort=percent&direction=desc')

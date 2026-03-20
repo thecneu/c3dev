@@ -294,6 +294,7 @@ export function useCreateThemeMutation(): UseMutationResult<void, Error, { name:
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist() })
     },
   })
 }
@@ -311,6 +312,7 @@ export function useRenameThemeMutation(): UseMutationResult<
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist() })
     },
   })
 }
@@ -324,6 +326,7 @@ export function useDeleteThemeMutation(): UseMutationResult<void, Error, { theme
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.tickerTaxonomy() })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.watchlist() })
     },
   })
 }

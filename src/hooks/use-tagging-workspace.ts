@@ -5,6 +5,7 @@ import {
   type ImportOwnerPayload,
   type ImportPreviewResponse,
   type UpdateTickerTaxonomyPayload,
+  type UpdateWatchlistItemPayload,
 } from '@/api/types'
 import {
   useCreateThemeMutation,
@@ -15,6 +16,10 @@ import {
   useTickerTaxonomyQuery,
   useUpdateTickerTaxonomyMutation,
 } from '@/hooks/portfolio'
+import {
+  useUpdateWatchlistItemMutation,
+  useWatchlistItemsQuery,
+} from '@/hooks/use-watchlist'
 import { importHoldingsCsv } from '@/lib/csv'
 import { type OwnerId } from '@/lib/model'
 
@@ -32,11 +37,14 @@ export function useTaggingWorkspace() {
   const [pendingTicker, setPendingTicker] = useState<string | null>(null)
   const [pendingThemeId, setPendingThemeId] = useState<number | null>(null)
   const [pendingThemeAction, setPendingThemeAction] = useState<ThemeAction | null>(null)
+  const [pendingWatchlistItemId, setPendingWatchlistItemId] = useState<number | null>(null)
 
   const previewMutation = usePreviewOwnerImportMutation()
   const importMutation = useImportOwnerRowsMutation()
   const tickerTaxonomyQuery = useTickerTaxonomyQuery()
+  const watchlistQuery = useWatchlistItemsQuery()
   const updateTickerTaxonomyMutation = useUpdateTickerTaxonomyMutation()
+  const updateWatchlistItemMutation = useUpdateWatchlistItemMutation()
   const createThemeMutation = useCreateThemeMutation()
   const renameThemeMutation = useRenameThemeMutation()
   const deleteThemeMutation = useDeleteThemeMutation()
@@ -94,6 +102,18 @@ export function useTaggingWorkspace() {
     }
   }
 
+  async function handleSaveWatchlistItem(
+    itemId: number,
+    payload: UpdateWatchlistItemPayload,
+  ): Promise<void> {
+    setPendingWatchlistItemId(itemId)
+    try {
+      await updateWatchlistItemMutation.mutateAsync({ itemId, payload })
+    } finally {
+      setPendingWatchlistItemId(null)
+    }
+  }
+
   async function handleCreateTheme(name: string): Promise<void> {
     setPendingThemeAction('create')
     setPendingThemeId(null)
@@ -132,6 +152,10 @@ export function useTaggingWorkspace() {
     deleteThemeMutation.reset()
   }
 
+  function resetWatchlistItemMutation(): void {
+    updateWatchlistItemMutation.reset()
+  }
+
   return {
     createThemeMutation,
     deleteThemeMutation,
@@ -142,16 +166,21 @@ export function useTaggingWorkspace() {
     handlePreview,
     handleRenameTheme,
     handleSaveTickerTaxonomy,
+    handleSaveWatchlistItem,
     importMutation,
     lastWarnings,
     pendingPreview,
     pendingThemeAction,
     pendingThemeId,
     pendingTicker,
+    pendingWatchlistItemId,
     previewMutation,
     renameThemeMutation,
     resetThemeMutations,
+    resetWatchlistItemMutation,
     tickerTaxonomyQuery,
     updateTickerTaxonomyMutation,
+    updateWatchlistItemMutation,
+    watchlistQuery,
   }
 }

@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 
 import { type AccountType, type OwnerId } from '@/lib/model'
 import { type AggregatedTableSort } from '@/lib/portfolio-view'
+import { type SidebarFilterId } from '@/lib/sidebar-taxonomy-filter'
 import {
   mergePortfolioFilterQuery,
   readPortfolioFilterQuery,
@@ -11,9 +12,11 @@ import {
 type PortfolioFilterUrlState = {
   selectedOwners: OwnerId[]
   selectedAccounts: AccountType[]
+  sidebarFilter: SidebarFilterId | null
   tableSort: AggregatedTableSort
   setSelectedOwners: (owners: OwnerId[]) => void
   setSelectedAccounts: (accounts: AccountType[]) => void
+  setSidebarFilter: (filter: SidebarFilterId | null) => void
   setTableSort: (sort: AggregatedTableSort) => void
 }
 
@@ -25,6 +28,7 @@ export function usePortfolioFilterUrlState(): PortfolioFilterUrlState {
   const canonicalSearch = mergePortfolioFilterQuery(location.search, {
     owners: queryState.owners,
     accounts: queryState.accounts,
+    sidebarFilter: queryState.sidebarFilter,
     sort: queryState.sort,
   })
 
@@ -43,6 +47,7 @@ export function usePortfolioFilterUrlState(): PortfolioFilterUrlState {
     const nextSearch = mergePortfolioFilterQuery(location.search, {
       owners,
       accounts: queryState.accounts,
+      sidebarFilter: queryState.sidebarFilter,
       sort: queryState.sort,
     })
     if (nextSearch !== location.search) {
@@ -59,6 +64,24 @@ export function usePortfolioFilterUrlState(): PortfolioFilterUrlState {
     const nextSearch = mergePortfolioFilterQuery(location.search, {
       owners: queryState.owners,
       accounts,
+      sidebarFilter: queryState.sidebarFilter,
+      sort: queryState.sort,
+    })
+    if (nextSearch !== location.search) {
+      void navigate(
+        {
+          search: nextSearch,
+        },
+        { replace: true },
+      )
+    }
+  }
+
+  const setSidebarFilter = (sidebarFilter: SidebarFilterId | null) => {
+    const nextSearch = mergePortfolioFilterQuery(location.search, {
+      owners: queryState.owners,
+      accounts: queryState.accounts,
+      sidebarFilter,
       sort: queryState.sort,
     })
     if (nextSearch !== location.search) {
@@ -75,6 +98,7 @@ export function usePortfolioFilterUrlState(): PortfolioFilterUrlState {
     const nextSearch = mergePortfolioFilterQuery(location.search, {
       owners: queryState.owners,
       accounts: queryState.accounts,
+      sidebarFilter: queryState.sidebarFilter,
       sort,
     })
     if (nextSearch !== location.search) {
@@ -90,9 +114,11 @@ export function usePortfolioFilterUrlState(): PortfolioFilterUrlState {
   return {
     selectedOwners: queryState.owners,
     selectedAccounts: queryState.accounts,
+    sidebarFilter: queryState.sidebarFilter,
     tableSort: queryState.sort,
     setSelectedOwners,
     setSelectedAccounts,
+    setSidebarFilter,
     setTableSort,
   }
 }

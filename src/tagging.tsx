@@ -2,12 +2,11 @@ import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { ImportPreview } from '@/components/import/import-preview'
+import { TaggingWorkspacePanels } from '@/components/tagging/tagging-workspace-panels'
 import { PortfolioTargetsEditor } from '@/components/tagging/portfolio-targets-editor'
 import { TickerTargetsEditor } from '@/components/tagging/ticker-targets-editor'
 import { OwnerImportForm } from '@/components/import/owner-import-form'
 import { QueryError } from '@/components/query-error'
-import { ThemeManager } from '@/components/tagging/theme-manager'
-import { TickerTaxonomyTable } from '@/components/tagging/ticker-taxonomy-table'
 import { Button } from '@/components/ui/button'
 import { usePortfolioTargetsWorkspace } from '@/hooks/use-portfolio-targets-workspace'
 import { useTaggingWorkspace } from '@/hooks/use-tagging-workspace'
@@ -28,17 +27,22 @@ export function TaggingPage() {
     handlePreview,
     handleRenameTheme,
     handleSaveTickerTaxonomy,
+    handleSaveWatchlistItem,
     importMutation,
     lastWarnings,
     pendingPreview,
     pendingThemeAction,
     pendingThemeId,
     pendingTicker,
+    pendingWatchlistItemId,
     previewMutation,
     renameThemeMutation,
     resetThemeMutations,
+    resetWatchlistItemMutation,
     tickerTaxonomyQuery,
     updateTickerTaxonomyMutation,
+    updateWatchlistItemMutation,
+    watchlistQuery,
   } = useTaggingWorkspace()
 
   const {
@@ -62,6 +66,7 @@ export function TaggingPage() {
 
   const themeMutationError =
     createThemeMutation.error ?? renameThemeMutation.error ?? deleteThemeMutation.error ?? null
+  const watchlistMutationError = updateWatchlistItemMutation.error ?? null
 
   const handleShowTargetsTab = useCallback(() => {
     setActiveTab('targets')
@@ -86,6 +91,13 @@ export function TaggingPage() {
   const handleImportRetry = useCallback(() => {
     importMutation.reset()
   }, [importMutation])
+
+  const handleWatchlistRetry = useCallback(() => {
+    void watchlistQuery.refetch()
+  }, [watchlistQuery])
+  const handleWatchlistMutationRetry = useCallback(() => {
+    resetWatchlistItemMutation()
+  }, [resetWatchlistItemMutation])
 
   const handlePortfolioTargetsRetry = useCallback(() => {
     void portfolioTargetsQuery.refetch()
@@ -255,25 +267,39 @@ export function TaggingPage() {
             />
           ) : null}
 
+          {watchlistQuery.error ? (
+            <QueryError
+              title="Failed to load watchlist"
+              message={watchlistQuery.error.message}
+              onRetry={handleWatchlistRetry}
+            />
+          ) : null}
+
+          {watchlistMutationError ? (
+            <QueryError
+              title="Watchlist update failed"
+              message={watchlistMutationError.message}
+              onRetry={handleWatchlistMutationRetry}
+            />
+          ) : null}
+
           {tickerTaxonomyQuery.isLoading ? <TickerTaxonomySkeleton /> : null}
 
-          {tickerTaxonomyQuery.data ? (
-            <>
-              <TickerTaxonomyTable
-                onSave={handleSaveTickerTaxonomy}
-                pendingTicker={pendingTicker}
-                rows={tickerTaxonomyQuery.data.tickers}
-                themes={tickerTaxonomyQuery.data.themes}
-              />
-              <ThemeManager
-                onCreate={handleCreateTheme}
-                onDelete={handleDeleteTheme}
-                onRename={handleRenameTheme}
-                pendingAction={pendingThemeAction}
-                pendingThemeId={pendingThemeId}
-                themes={tickerTaxonomyQuery.data.themes}
-              />
-            </>
+          {tickerTaxonomyQuery.data && watchlistQuery.data ? (
+            <TaggingWorkspacePanels
+              onCreateTheme={handleCreateTheme}
+              onDeleteTheme={handleDeleteTheme}
+              onRenameTheme={handleRenameTheme}
+              onSaveTickerTaxonomy={handleSaveTickerTaxonomy}
+              onSaveWatchlistItem={handleSaveWatchlistItem}
+              pendingThemeAction={pendingThemeAction}
+              pendingThemeId={pendingThemeId}
+              pendingTicker={pendingTicker}
+              pendingWatchlistItemId={pendingWatchlistItemId}
+              themes={tickerTaxonomyQuery.data.themes}
+              tickerRows={tickerTaxonomyQuery.data.tickers}
+              watchlistItems={watchlistQuery.data.items}
+            />
           ) : null}
 
           <OwnerImportForm

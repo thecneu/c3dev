@@ -14,7 +14,9 @@ type HoldingsTableProps = {
   targetDollarByTicker: Record<string, number>
   targetPercentOfContextByTicker: Record<string, number>
   targetPercentOfSelectedByTicker: Record<string, number>
+  filteredHoldingsTotalDollar?: number
   selectedTotalDollar: number
+  isSidebarFilterActive?: boolean
   sort: AggregatedTableSort
   onSortChange: (sort: AggregatedTableSort) => void
 }
@@ -40,7 +42,9 @@ export function HoldingsTable({
   targetDollarByTicker,
   targetPercentOfContextByTicker,
   targetPercentOfSelectedByTicker,
+  filteredHoldingsTotalDollar = 0,
   selectedTotalDollar,
+  isSidebarFilterActive = false,
   sort,
   onSortChange,
 }: HoldingsTableProps) {
@@ -53,10 +57,22 @@ export function HoldingsTable({
 
   return (
     <section className='space-y-2 rounded-md border border-border p-3'>
-      <div className='flex items-center justify-between gap-3'>
-        <h2 className='text-base font-semibold'>Holdings</h2>
-        <p className='text-sm text-muted-foreground'>Selected Total: {MONEY_FORMATTER.format(selectedTotalDollar)}</p>
-      </div>
+      {isSidebarFilterActive ? (
+        <div className='grid grid-cols-[auto_1fr_auto] items-center gap-3'>
+          <h2 className='text-base font-semibold'>Holdings</h2>
+          <p className='text-center text-sm text-muted-foreground'>
+            Selected Total: {MONEY_FORMATTER.format(filteredHoldingsTotalDollar)}
+          </p>
+          <p className='text-right text-sm text-muted-foreground'>
+            Total: {MONEY_FORMATTER.format(selectedTotalDollar)}
+          </p>
+        </div>
+      ) : (
+        <div className='flex items-center justify-between gap-3'>
+          <h2 className='text-base font-semibold'>Holdings</h2>
+          <p className='text-sm text-muted-foreground'>Total: {MONEY_FORMATTER.format(selectedTotalDollar)}</p>
+        </div>
+      )}
 
       {rows.length === 0 ? (
         <div className='rounded-md border border-border p-4 text-sm text-muted-foreground'>
