@@ -36,6 +36,53 @@ This file is a running tutorial log that explains implementation decisions, not 
 - 1) If a specific rerender issue appears, add targeted performance fixes where the problem is measured instead of reintroducing broad memoization rules.
 - 2) If the team wants automated guardrails later, add a small repo-specific file-size check that follows the new target/review/hard-limit model instead of a single arbitrary cap.
 
+### 2026-03-13 - Backend learning guide for Python newcomers
+- Phase: 0.6
+- Summary: Added a root `learnings.md` document that explains the backend end to end for someone who already understands React and TypeScript but is new to Python. The guide covers architecture, request flow, repository responsibilities, SQLite patterns, FastAPI concepts, and Python syntax that is easy to miss if your instincts come from JavaScript.
+- Why this approach: The backend is now structured well enough to teach from directly, and a durable repo-local guide is more useful than leaving that context trapped in one chat response. Teaching the current codebase also reinforces the architectural boundaries the project wants to keep: thin routes, explicit contracts, shared normalization, and repository-owned business rules.
+- Alternatives considered:
+- 1) Keep the explanation only in chat.
+- 2) Add scattered inline comments/docstrings across backend files instead of one learning document.
+- 3) Write a generic Python primer that is not tied to this repo.
+- Tradeoffs:
+- 1) A standalone learning document can drift if the backend changes and nobody updates it.
+- 2) Centralizing the teaching material avoids cluttering the source files, but it means the guide has to be maintained intentionally.
+- 3) Because the guide is repo-specific, it teaches the actual architecture well but is less reusable as a general-purpose Python tutorial.
+- Follow-ups:
+- 1) Update `learnings.md` when backend architecture or conventions change materially.
+- 2) Add deeper feature-specific walkthroughs later if we want guided lessons for imports, taxonomy, or recommendation logic.
+
+### 2026-03-13 - Phase 0.7 collaboration mode will default to coached implementation
+- Phase: 0.6
+- Summary: Updated `AGENTS.md` so that when the user is in learning mode, and specifically when Phase 0.7 work begins, the default collaboration style is task-list-first coaching rather than direct implementation by the agent.
+- Why this approach: The user wants Phase 0.7 to function as deliberate practice, not passive delivery. Writing the workflow into the playbook makes that preference durable and keeps future feature work aligned with learning goals instead of the agent defaulting back to "I will just code it."
+- Alternatives considered:
+- 1) Keep the preference only in chat memory.
+- 2) Decide the collaboration style ad hoc for each feature.
+- 3) Switch entirely to user-only implementation with no direct coding fallback.
+- Tradeoffs:
+- 1) A coached workflow is slower than direct implementation for some slices, but it builds understanding and decision-making skill.
+- 2) The agent now has to judge when to review versus when to take over, which adds a small process decision on each feature.
+- 3) Keeping direct implementation as an explicit fallback preserves momentum if the user wants help unblocking later.
+- Follow-ups:
+- 1) When Phase 0.7 is opened, reflect this mode in the new phase board wording if helpful.
+- 2) Structure future slice writeups so they call out file boundaries, invariants, and verification steps clearly enough for self-implementation.
+
+### 2026-03-13 - Added a reusable feature-slice learning loop
+- Phase: 0.6
+- Summary: Expanded the coached-implementation policy in `AGENTS.md` with a concrete feature-slice learning loop: define one slice, name likely file boundaries, state constraints, let the user implement, verify, review risk-first, and capture what was learned before moving on.
+- Why this approach: A general preference for "let the user code" is too vague to be durable. The explicit loop turns that preference into a repeatable workflow that supports implementation-based learning, which fits the user's learning style much better than passive code reading.
+- Alternatives considered:
+- 1) Leave the coached mode as a high-level preference only.
+- 2) Use a rigid TDD-only workflow for every slice.
+- 3) Keep the process entirely informal and adapt in chat each time.
+- Tradeoffs:
+- 1) A defined loop adds a little process overhead, but it makes feature work more teachable and reviewable.
+- 2) Keeping the loop adjustable avoids overfitting to one learning method, but it also requires active judgment instead of blindly following a template.
+- Follow-ups:
+- 1) Tune the loop once Phase 0.7 starts and real slices reveal where the pacing is too slow or too loose.
+- 2) Add repo-specific slice templates later if certain feature types repeat often, such as backend route work or TanStack Query mutations.
+
 ### 2026-03-13 - Guardrails enforcement and backend repository decomposition
 - Phase: 0.6
 - Summary: Added an explicit repo guardrail command, `bun run check:size`, backed by `scripts/check-file-sizes.mjs`. It enforces the frontend production-file hard limit while intentionally excluding tests and design sandbox code. The remaining oversized backend repository modules were also decomposed into smaller concern-specific files with stable feature barrels preserved at `app.repositories.imports`, `app.repositories.portfolio`, and `app.repositories.taxonomy`.

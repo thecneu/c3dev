@@ -53,6 +53,48 @@ Build a portfolio intelligence app that answers: "What should I buy today for DC
 - Update `docs/ROADMAP.md` to point `Active phase execution board` at the new `docs/tasks/PHASE-X.md`.
 - `docs/tasks/` must contain exactly one active `PHASE-*.md` file after rollover.
 
+## Coached Implementation Mode
+
+- When the user is in learning mode or explicitly asks to implement features themselves, default to a coached workflow instead of direct coding.
+- For Phase `0.7`, the default collaboration style should be:
+- 1) break feature work into small ordered task lists/slices
+- 2) explain the goal, constraints, and file touchpoints for each slice
+- 3) let the user implement the slice
+- 4) review the user's code and decisions with risk-first feedback
+- 5) only take over implementation if the user explicitly asks for direct coding
+- Task lists should be concrete enough that the user can execute them without guessing architecture boundaries.
+- Reviews should explain both correctness issues and design tradeoffs so the repo doubles as a learning environment.
+- Keep this mode compatible with the normal phase workflow: still track slices on the active phase board, still require proportional verification, and still update docs when decisions change.
+
+### Feature Slice Learning Loop
+
+- Use this default loop for coached feature work unless the user asks for a different format.
+- 1) Define one small slice with a clear done condition.
+- 2) Name the files/layers likely to change before coding starts.
+- 3) State 2-4 constraints or invariants the implementation must preserve.
+- 4) Have the user predict the shape of the change before writing code.
+- 5) Have the user implement the slice.
+- 6) Run the smallest meaningful verification for that slice.
+- 7) Review the result with risk-first feedback:
+- correctness
+- regressions
+- architecture/layer ownership
+- unnecessary complexity
+- missing tests or edge cases
+- 8) Have the user summarize what they learned or what surprised them.
+- 9) Decide whether the next step is:
+- another user patch
+- a cleanup/refactor pass
+- a deeper explanation
+- direct takeover by the agent if explicitly requested
+- Prefer slices that can be completed in one sitting and teach one main concept at a time.
+- Prefer implementation tasks over passive reading tasks when the goal is understanding.
+- Use explicit constraints when helpful, for example:
+- "solve this with one pure helper and one test"
+- "do not add a new hook for this slice"
+- "keep the route thin and put the rule in the repository"
+- Treat the loop as adjustable. If the user learns better with a different cadence, update the workflow instead of forcing the template.
+
 ## React + TypeScript Standards (Hard)
 
 ### Type Safety
