@@ -26,9 +26,25 @@ coverage
 *.sw?
 
 # Python backend
-backend/.venv
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+
+backend/.venv/
 backend/.env
-backend/c3.sqlite3
 backend/.seed
-backend/**/__pycache__
-backend/**/*.pyc
+backend/*.db
+backend/*.sqlite
+backend/*.sqlite3
+
+# Local archives / exports
+*.7z
+*.zip
+*.tar
+*.tar.gz
+*.tgz
